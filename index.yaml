@@ -2,6 +2,27 @@ apiVersion: v1
 entries:
   tensorleap:
   - apiVersion: v2
+    created: "2026-11-29T20:46:58.094844947Z"
+    dependencies:
+    - condition: ingress-nginx.enabled
+      name: ingress-nginx
+      repository: https://kubernetes.github.io/ingress-nginx
+      version: 4.10.0
+    - condition: keycloakx.enabled
+      name: keycloakx
+      repository: https://codecentric.github.io/helm-charts
+      version: 7.1.2
+    - condition: datadog.enabled
+      name: datadog
+      repository: https://helm.datadoghq.com
+      version: 3.59.2
+    digest: 6759b04e2e132cc0f71ac7790c1f94de3502aba2c2eedea8ababb4fbee178c71
+    name: tensorleap
+    type: application
+    urls:
+    - https://github.com/tensorleap/helm-charts/releases/download/tensorleap-1.6.118-rc.0/tensorleap-1.6.118-rc.0.tgz
+    version: 1.6.118-rc.0
+  - apiVersion: v2
     created: "2026-11-29T18:34:49.671858898Z"
     dependencies:
     - condition: ingress-nginx.enabled
@@ -17522,6 +17543,19 @@ entries:
     version: 1.0.674
   tensorleap-infra:
   - apiVersion: v2
+    created: "2026-11-29T20:46:58.301981802Z"
+    dependencies:
+    - condition: eck-operator.enabled
+      name: eck-operator
+      repository: https://helm.elastic.co
+      version: 2.8.0
+    digest: a4edfc8e43f5d4a5cecffec65bd9b363b10ba51f8e0d2b19d16711edeec05c8a
+    name: tensorleap-infra
+    type: application
+    urls:
+    - https://github.com/tensorleap/helm-charts/releases/download/tensorleap-infra-1.1.11/tensorleap-infra-1.1.11.tgz
+    version: 1.1.11
+  - apiVersion: v2
     created: "2026-11-22T20:56:41.123903247Z"
     dependencies:
     - condition: eck-operator.enabled
@@ -17629,4 +17663,4 @@ entries:
     urls:
     - https://github.com/tensorleap/helm-charts/releases/download/tensorleap-infra-1.1.3-rc.1/tensorleap-infra-1.1.3-rc.1.tgz
     version: 1.1.3-rc.1
-generated: "2026-11-29T18:34:49.673392518Z"
+generated: "2026-11-29T20:46:58.303734902Z"
