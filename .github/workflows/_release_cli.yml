@@ -174,6 +174,17 @@ jobs:
           go-version-file: leap-cli/go.mod
           cache-dependency-path: leap-cli/go.sum
 
+      # The next step pulls the node-server image from public ECR. Anonymous
+      # pulls share a monthly data quota per source IP, which GitHub's runner IPs
+      # run out of ("Data limit exceeded"); logged-in pulls don't count against
+      # it. Same static key as release_airgap_pack.yml, given to this step only:
+      # the later steps keep the registry login, not the key.
+      - name: Log in to public ECR
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws
+
       - name: Regenerate the API client from the shipped node-server
         id: regen
         run: |

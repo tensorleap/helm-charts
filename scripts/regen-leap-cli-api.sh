@@ -18,7 +18,9 @@
 #
 # node-server's CI publishes the image 7-9 minutes after the commit is pushed.
 # Patch pins a version branch it has just cut, so an image that isn't out yet is
-# waited for: IMAGE_WAIT_SECONDS (default 900; 0 = fail at once).
+# waited for: IMAGE_WAIT_SECONDS (default 900; 0 = fail at once). Only a missing
+# tag is waited for; any other pull error fails at once with the registry's
+# message.
 #
 # Writes previous_api_version and api_version to $GITHUB_OUTPUT when set.
 
@@ -53,6 +55,13 @@ mkdir -p "$work/generated" "$work/scripts"
 echo "Reading the OpenAPI spec from ${IMAGE_REPO}:${tag}"
 waited=0
 until docker pull -q --platform linux/amd64 "${IMAGE_REPO}:${tag}" >/dev/null 2>"$work/pull.err"; do
+  # Only a tag that isn't there yet is worth waiting for. Any other refusal (a
+  # registry quota such as public ECR's "Data limit exceeded", a network error)
+  # says nothing about node-server's CI, and waiting for it doesn't help.
+  if ! grep -qiE 'not found|manifest unknown' "$work/pull.err"; then
+    cat "$work/pull.err" >&2
+    die "cannot pull ${IMAGE_REPO}:${tag}: the registry refused the pull (error above) - this is not a missing image; re-run, and check the public ECR login if it repeats"
+  fi
   if [ "$waited" -ge "$IMAGE_WAIT_SECONDS" ]; then
     cat "$work/pull.err" >&2
     die "cannot pull ${IMAGE_REPO}:${tag} (waited ${waited}s) - if node-server's CI for ${sha:0:8} is still running, wait for it and re-run"
