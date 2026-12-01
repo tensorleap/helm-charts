@@ -401,7 +401,7 @@ from `helm-charts`. Config at `~/.config/tensorleap/config.yaml`
   `leap hub` command group — there is now no way to move a project across envs
   via the CLI.)
 - `leap run {list,logs <runId>,info <runId>,stop <runId…>}` — CLI view of engine jobs (filter by JobSubType / status); `stop` calls `terminateJob` and skips runs that already ended (`leap job stop` is an alias).
-- `leap server …` — cluster lifecycle + embedded `kubectl`/`k3d`.
+- `leap server …` — cluster lifecycle + embedded `kubectl`/`k3d`. `leap server install` without a license flag prints a one-time hint (`leap-cli cmd/server/utils.go` `handleLicenseAfterInstall`/`noLicenseHint`) telling the user to run `leap auth license -t <token>` before registering — only on a genuinely fresh server (`GetAuthStatus` reports `NO_USERS`); installing over an existing account prints nothing.
 
 > There is **no** `leap dataset` command and **no** `leap_mapping.yaml`. The
 > dataset/integration is the decorator-based `leap_integration.py` binder.
