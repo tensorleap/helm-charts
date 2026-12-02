@@ -52,6 +52,9 @@ func RunReinstallCmd(cmd *cobra.Command, flags *ReinstallFlags, isAlreadyReinsta
 
 	// advisory only: says when Docker looks unusable, then goes on
 	warnIfDockerNotReady(cmd.Context())
+	if err := server.CheckDatasetVolumesAccess(flags.DatasetVolumes); err != nil {
+		return nil, err
+	}
 	close, err := local.SetupInfra("reinstall")
 	if err != nil {
 		return nil, err

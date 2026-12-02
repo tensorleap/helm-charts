@@ -1,6 +1,7 @@
 package local
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -238,10 +239,32 @@ func resolveInsideDataDir(path string) (string, bool) {
 	return resolved, true
 }
 
+// ErrSudoNeedsTerminal is shown in place of sudo's own "a terminal is required
+// to read the password; either use the -S option...".
+var ErrSudoNeedsTerminal = errors.New("this step needs sudo, and there is no terminal here to type its password: run the same command in your own terminal, or from an account whose sudo asks for no password")
+
+// sudo asks for its password on /dev/tty, not stdin: with a terminal it is left to ask.
+func requireSudo() error {
+	if os.Geteuid() == 0 {
+		return nil
+	}
+	if tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0); err == nil {
+		_ = tty.Close()
+		return nil
+	}
+	if exec.Command("sudo", "-n", "true").Run() != nil {
+		return ErrSudoNeedsTerminal
+	}
+	return nil
+}
+
 // runMaybeSudo runs a command, through sudo when asked to and we are not root
 // already.
 func runMaybeSudo(useSudo bool, args ...string) error {
 	if useSudo && os.Geteuid() != 0 {
+		if err := requireSudo(); err != nil {
+			return err
+		}
 		args = append([]string{"sudo"}, args...)
 	}
 	return RunCommand(args...)
@@ -444,6 +467,9 @@ func CheckDirectoryStatus(path string) (FileSystemStatus, error) {
 
 // sudoStat checks if a directory exists using sudo and interprets if the directory does not exist.
 func sudoStat(path string) (bool, error) {
+	if err := requireSudo(); err != nil {
+		return false, err
+	}
 	cmd := exec.Command("sudo", "stat", path)
 	output, err := cmd.CombinedOutput()
 	if err != nil {

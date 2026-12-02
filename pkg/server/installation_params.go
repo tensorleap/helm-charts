@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"path"
@@ -781,6 +783,18 @@ func InitDatasetVolumes(datasetVolumes *[]string, previousParams *InstallationPa
 	return nil
 }
 
+// CheckDatasetVolumesAccess runs before the first sudo step and question: a
+// folder this account cannot reach otherwise fails after them, on a raw lstat error.
+func CheckDatasetVolumesAccess(datasetVolumes []string) error {
+	for _, volume := range datasetVolumes {
+		hostPath := strings.Split(volume, ":")[0]
+		if _, err := os.Stat(hostPath); errors.Is(err, fs.ErrPermission) {
+			return fmt.Errorf("this account cannot read the dataset volume %s: run the install from an account that can read it, or ask the folder's owner for access", hostPath)
+		}
+	}
+	return nil
+}
+
 func validateAndNormalizeDatasetVolumePath(path string) (string, error) {
 
 	if !strings.Contains(path, ":") {
@@ -791,6 +805,9 @@ func validateAndNormalizeDatasetVolumePath(path string) (string, error) {
 
 	isContainerAndHostIsTheSame := hostPath == containerPath
 
+	if err := CheckDatasetVolumesAccess([]string{hostPath}); err != nil {
+		return "", err
+	}
 	if err := local.EnsureDirExists(hostPath); err != nil {
 		return "", fmt.Errorf("failed to create dataset volume directory: %v", err)
 	}
