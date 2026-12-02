@@ -59,6 +59,9 @@ func RunInstallCmd(cmd *cobra.Command, flags *InstallFlags) (*server.Installatio
 	// before any question (data volumes, GPUs, reinstall consent), so a user without a working Docker
 	// learns it first; advisory only, the install goes on
 	warnIfDockerNotReady(ctx)
+	if err := server.CheckDatasetVolumesAccess(flags.DatasetVolumes); err != nil {
+		return nil, err
+	}
 	close, err := local.SetupInfra("install")
 	if err != nil {
 		return nil, err
