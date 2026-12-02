@@ -146,7 +146,9 @@ downed dependency marks the pod unready without restart-looping it.
   analysis to disk) and `tl_publish_report` (uploads a finished report;
   posts `report.json` as structured `content` to node-server's
   `analysis-reports/publish` — the older `html`/`markdown`/`json` fields are
-  deprecated/refused; `SKILLS_LEVEL` bumped to 2 for this, `src/metadata/logic.ts`)
+  deprecated/refused; `SKILLS_LEVEL` is now 3 (`src/metadata/logic.ts`) — bumped
+  for MCP tools added since: `tl_run_insights` on a slice, Label Next, insight
+  settings, tests, synthetic data)
   (`leap-cli/pkg/mcp/server.go`, `tools_export.go`, `tools_publish.go`);
   node-server itself owns the tool implementations
   (`src/mcp/tools/{annotations,code,insights,insightSettings,jobs,labeling,
@@ -395,7 +397,11 @@ from `helm-charts`. Config at `~/.config/tensorleap/config.yaml`
   model but does **not** backfill foundation embeddings; `foundation` computes
   foundation-model embeddings for every sample missing them, old and new, without
   re-running the user's model — a GPU-only evaluation, see
-  [09-job-catalog.md](09-job-catalog.md)), `--no-wait`, `--novis`, `--yes`.
+  [09-job-catalog.md](09-job-catalog.md)), `--no-wait`, `--novis`, `--yes`. If
+  the server has no active license (`GetEnvironmentInfo().noActiveLicense`,
+  node-server `hasNoLicense`), the push still goes through but `--eval`/`-u`
+  is silently dropped with a warning instead of the server refusing it
+  (`leap-cli cmd/root_cmd/push.go` `skipEvalWithoutLicense`).
 - `leap projects {create,init,list,select,info,delete,push,set-secret}`.
   (`copy`, `export`, `import`, and `publish` were all removed, along with the
   `leap hub` command group — there is now no way to move a project across envs
