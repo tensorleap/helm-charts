@@ -167,8 +167,10 @@ shows when the RC is cut:
    `tensorleap/skills` `main` against that CLI. Its summary table shows the
    `leap-cli` version, installer tag, node-server API and skills tag that a
    production release of this RC would ship. Nothing is pushed.
-3. **Install test.** `_install_server.yml` installs the RC with the binary the
-   dry run built, so the installer code tested is the one the RC carries.
+3. **Install test.** `_install_server.yml` installs the RC with the CLI
+   published for it (next section), through `install.sh` as an RC user does.
+   When no CLI was published it uses the binary the dry run built, so the
+   installer code tested is still the one the RC carries.
 
 Where a failed check stops the run:
 
@@ -185,6 +187,65 @@ Where a failed check stops the run:
 
 A patch for an older line gets no dry run, because Release Production releases
 no CLI for it. Its install test uses the latest released `leap-cli`.
+
+### The CLI of a release candidate
+
+The latest released CLI is built for the latest production release. An RC can
+ship a node-server API that CLI doesn't speak: publishing a report to
+`1.6.119-rc.0` needed a CLI that didn't exist yet. So once an RC is out,
+Release Candidate and Patch run `_release_cli.yml` again with
+`release_candidate` set, and it publishes that RC's own CLI as a prerelease:
+
+```
+leap-cli v0.0.170-rc.1 for Tensorleap 1.6.120-rc.1
+```
+
+The people testing the RC install it by name. The run's summary prints the
+command:
+
+```
+curl -sL https://raw.githubusercontent.com/tensorleap/leap-cli/master/install.sh | TAG=v0.0.170-rc.1 bash
+```
+
+Nobody else gets it: `install.sh` and `leap cli upgrade` follow GitHub's latest
+release, which skips prereleases.
+
+It is built like the production CLI (same API client regeneration, build, tests
+and skills check), with these differences:
+
+| | Production CLI | RC CLI |
+|---|---|---|
+| Version | the next `v0.0.N` | `v0.0.N-rc.M` of that next number |
+| Installer pin in `go.mod` | the installer tag | the RC's commit (the tag is made at production) |
+| Skills tag | `skills-vN` | `skills-vN-rc.M` (`skills-vN` if `main` already has one) |
+| Commit | pushed to the `X.Y.Z` branch | only the tag holds it |
+
+`M` counts up and is not the Tensorleap rc number: `1.6.119` and `1.6.120` can
+both be in RC, and both take rc tags of the same next `v0.0.N`. The tag message
+and the run summary name the Tensorleap RC. Re-running the job for the same RC
+reuses its tag.
+
+The commit stays off the version branch so that the production release finds
+the branch as developers left it, and compares its output fields with the
+previous production CLI and not with an RC.
+
+After leap-cli's "Create release" finishes, `scripts/check-cli-release.sh`
+downloads the published binary and checks it the way a user gets it: it reports
+the released version, it ships the skills tag the run pinned, `tensorleap/skills`
+has that tag, and the release is a prerelease that is not GitHub's latest.
+Production CLI releases get the same check (there the release must not be a
+prerelease).
+
+An RC gets a CLI when its version is not older than the latest production
+release (as for the dry run) and, in Release Candidate, when it was cut on its
+version branch. An RC dispatched from any other branch is a test build and gets
+none.
+
+The skills on `main` can need a newer server than the RC ships
+(`compat_check.sh <level>` in the skills, `SKILLS_LEVEL` in node-server). Nothing
+checks that here, for an RC or for production: the skills then tell the user to
+upgrade the server. Bring node-server's level change onto the version branch
+before cutting the RC.
 
 # Installer Upgrade Mechanism
 Upgrades can involve:

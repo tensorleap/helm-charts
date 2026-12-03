@@ -99,6 +99,7 @@ jobs:
       contents: write
     outputs:
       version: ${{ steps.get_version.outputs.version }}
+      branch: ${{ steps.checkout_rc_branch.outputs.rc_branch }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -224,13 +225,33 @@ jobs:
           custom_tag_prefix: ${{ inputs.custom_tag_prefix }}
           branch: ${{ steps.checkout_rc_branch.outputs.rc_branch }}
 
-  # Installs the RC with the CLI the dry run built, so the installer code this
-  # RC carries is the one tested. When the dry run was skipped cli_artifact is
+  # Publishes this RC's own leap-cli as a prerelease (v0.0.N-rc.M), for the
+  # people testing the RC: the latest released CLI may not speak this RC's API.
+  # install.sh and `leap cli upgrade` skip prereleases, so nobody else gets it.
+  # Only an RC on its version branch gets one - an RC cut on any other branch
+  # is someone's test build - and only where the dry run ran (the newest
+  # version).
+  release-cli:
+    name: Release leap-cli prerelease
+    needs: [preflight, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.preflight.outputs.check_cli == 'true' && needs.release.outputs.branch == needs.preflight.outputs.version }}
+    uses: ./.github/workflows/_release_cli.yml
+    with:
+      tensorleap_version: ${{ needs.preflight.outputs.version }}
+      release_candidate: ${{ needs.release.outputs.version }}
+      dry_run: false
+    secrets: inherit
+
+  # Installs the RC with the CLI just released for it, through install.sh as an
+  # RC user does. With no such CLI (its release failed or was skipped) the
+  # binary the dry run built is used, so the installer code this RC carries is
+  # still the one tested; when the dry run was skipped too, cli_artifact is
   # empty and the latest released leap-cli is used.
   install-server:
-    needs: [release, cli-dry-run]
+    needs: [release, cli-dry-run, release-cli]
     if: ${{ !cancelled() && needs.release.result == 'success' }}
     uses: ./.github/workflows/_install_server.yml
     with:
       tag: ${{ inputs.custom_tag_prefix && format('{0}-{1}', inputs.custom_tag_prefix, needs.release.outputs.version) || needs.release.outputs.version }}
-      cli_artifact: ${{ needs.cli-dry-run.outputs.cli_artifact }}
+      cli_tag: ${{ needs.release-cli.result == 'success' && needs.release-cli.outputs.cli_tag || '' }}
+      cli_artifact: ${{ needs.release-cli.result != 'success' && needs.cli-dry-run.outputs.cli_artifact || '' }}
