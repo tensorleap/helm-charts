@@ -1,0 +1,35 @@
+name: TEMP RC CLI harness
+
+# Temporary: runs the read-only parts of the RC CLI change on GitHub runners.
+# Remove before review.
+
+on:
+  push:
+    branches: [release-candidate-cli-prerelease]
+
+jobs:
+  check-released-cli:
+    name: check-cli-release.sh on linux/amd64
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.TENSORLEAP_OPS_GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: An RC's CLI
+        run: scripts/check-cli-release.sh v0.0.170-rc.0 skills-v2-rc.0
+      - name: A production CLI
+        run: scripts/check-cli-release.sh v0.0.169 skills-v1
+      - name: A CLI pinned to other skills fails
+        run: |
+          if scripts/check-cli-release.sh v0.0.170-rc.0 skills-v2; then
+            echo "::error::expected a failure"
+            exit 1
+          fi
+
+  # The install test as Release Candidate and Patch now call it: an RC manifest
+  # with an RC CLI installed by tag through install.sh.
+  install-server:
+    uses: ./.github/workflows/_install_server.yml
+    with:
+      tag: 1.6.120-rc.1
+      cli_tag: v0.0.170-rc.0
