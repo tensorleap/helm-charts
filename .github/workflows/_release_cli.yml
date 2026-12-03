@@ -1,5 +1,5 @@
 name: Release CLI
-run-name: "Release CLI for Tensorleap ${{ inputs.tensorleap_version }}${{ inputs.dry_run && ' (dry run)' || '' }}"
+run-name: "Release CLI for Tensorleap ${{ !inputs.dry_run && inputs.release_candidate || inputs.tensorleap_version }}${{ inputs.dry_run && ' (dry run)' || '' }}"
 
 # Releases leap-cli for a Tensorleap (product) version:
 #   1. regenerates its Go API client from the node-server image the release ships
@@ -15,10 +15,17 @@ run-name: "Release CLI for Tensorleap ${{ inputs.tensorleap_version }}${{ inputs
 #
 # Release Production calls it twice: as a dry run before anything is published,
 # so a CLI that doesn't build blocks the release, then for real once the chart
-# and manifest are out. Release Candidate and Patch call the dry run too, before
-# they publish an RC, and install the RC with the binary it built. Dispatch it
-# by hand to re-run a failed CLI release, or to ship a CLI-only fix
-# cherry-picked onto the newest leap-cli version branch.
+# and manifest are out. Dispatch it by hand to re-run a failed CLI release, or
+# to ship a CLI-only fix cherry-picked onto the newest leap-cli version branch.
+#
+# Release Candidate and Patch call the dry run too, before they publish an RC.
+# Once the RC is out they call it with release_candidate set, which publishes
+# the RC's own CLI as a prerelease (v0.0.N-rc.M) for the people testing the RC:
+#   - go.mod pins the RC's commit, as the installer tag is made at production
+#   - the skills get a skills-vN-rc.M tag, as skills-vN is production's
+#   - the commit is pushed with the tag only, not to the version branch
+#   - install.sh and `leap cli upgrade` skip prereleases, so nobody gets it
+#     unasked; RC users install it with TAG=v0.0.N-rc.M
 
 on:
   workflow_call:
@@ -38,13 +45,18 @@ on:
         default: ""
         type: string
       release_ref:
-        description: "Dry runs only: the helm-charts ref to read the release from when the version branch isn't cut yet, e.g. the master commit an RC will be cut from (empty = the version branch)"
+        description: "Dry runs and release candidates only: the helm-charts ref to read the release from when the version branch isn't cut yet, e.g. the master commit an RC will be cut from (empty = the version branch)"
+        required: false
+        default: ""
+        type: string
+      release_candidate:
+        description: "Publish the CLI of this release candidate as a prerelease, e.g. 1.6.120-rc.1 - the version branch's head must be that RC (empty = the production release; ignored on a dry run)"
         required: false
         default: ""
         type: string
     outputs:
       cli_tag:
-        description: "The leap-cli version released, e.g. v0.0.163 (on a dry run: the one a real run would release)"
+        description: "The leap-cli version released, e.g. v0.0.163, or v0.0.164-rc.0 for a release candidate (on a dry run: the one a production release would get)"
         value: ${{ jobs.release-cli.outputs.cli_tag }}
       cli_note:
         description: "Whether cli_tag is a new release or the tag already on the commit"
@@ -77,6 +89,11 @@ on:
         required: false
         default: ""
         type: string
+      release_candidate:
+        description: "Publish the CLI of this release candidate as a prerelease instead, e.g. 1.6.120-rc.1 (empty = the production release; ignored on a dry run)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -87,10 +104,11 @@ defaults:
 
 jobs:
   release-cli:
-    name: ${{ inputs.dry_run && 'Dry-run leap-cli' || 'Release leap-cli' }}
+    name: ${{ inputs.dry_run && 'Dry-run leap-cli' || inputs.release_candidate && 'Release leap-cli prerelease' || 'Release leap-cli' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # The next v0.0.N comes from the existing tags, so real releases go one at a time.
+    # The next v0.0.N or v0.0.N-rc.M comes from the existing tags, so real
+    # releases, release candidates included, go one at a time.
     concurrency:
       group: ${{ inputs.dry_run && format('leap-cli-dry-run-{0}', github.run_id) || 'leap-cli-release' }}
       cancel-in-progress: false
@@ -104,6 +122,8 @@ jobs:
     env:
       VERSION: ${{ inputs.tensorleap_version }}
       DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+      # Set only when this run publishes the CLI of a release candidate.
+      RELEASE_CANDIDATE: ${{ !inputs.dry_run && inputs.release_candidate || '' }}
       # Reads the private service repos, and pushes to leap-cli and to the
       # skills: unlike GITHUB_TOKEN, a tag pushed with it triggers leap-cli's
       # release workflow.
@@ -111,9 +131,9 @@ jobs:
     steps:
       # Scripts come from the ref this workflow runs from, release data from the
       # version branch's current head - which on the real run already carries the
-      # release commit (version-pinned images, installer version). Release
-      # Candidate's dry run runs before that branch is cut and names the commit
-      # it will be cut from.
+      # release commit (version-pinned images, installer version), and for a
+      # release candidate the RC's commit. Release Candidate's dry run runs
+      # before that branch is cut and names the commit it will be cut from.
       - name: Check out helm-charts tooling
         uses: actions/checkout@v4
         with:
@@ -122,14 +142,14 @@ jobs:
       - name: Check out the release branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.dry_run && inputs.release_ref || format('refs/heads/{0}', inputs.tensorleap_version) }}
+          ref: ${{ (inputs.dry_run || inputs.release_candidate != '') && inputs.release_ref || format('refs/heads/{0}', inputs.tensorleap_version) }}
           path: release
           fetch-depth: 0
 
       # Only the newest release may publish a CLI: install.sh and `leap cli
       # upgrade` hand everyone the latest one.
       - name: Refuse an unreleased or older version
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && inputs.release_candidate == '' }}
         working-directory: release
         run: |
           source ../tools/scripts/lib/release-common.sh
@@ -138,6 +158,23 @@ jobs:
           latest="$(latest_production_version)"
           [ "$latest" = "$VERSION" ] \
             || die "${VERSION} is not the newest production release (${latest} is); its CLI would replace a newer one as latest"
+
+      # The CLI pins the commit it reads here, so that commit has to be the RC:
+      # a version branch that moved on, or a mistyped RC, stops before any tag.
+      - name: Refuse anything but the release candidate
+        if: ${{ !inputs.dry_run && inputs.release_candidate != '' }}
+        working-directory: release
+        run: |
+          source ../tools/scripts/lib/release-common.sh
+          [[ "$RELEASE_CANDIDATE" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]] && [ "${RELEASE_CANDIDATE%-rc.*}" = "$VERSION" ] \
+            || die "'${RELEASE_CANDIDATE}' is not a release candidate of ${VERSION}"
+          chart="$(read_value charts/tensorleap/Chart.yaml version)"
+          [ "$chart" = "$RELEASE_CANDIDATE" ] \
+            || die "the release checked out here ($(git rev-parse --short HEAD)) is ${chart}, not ${RELEASE_CANDIDATE} - a CLI is made for the newest RC of a version only"
+          latest="$(latest_production_version)"
+          if [ -n "$latest" ] && [ "$(version_cmp "$VERSION" "$latest")" = -1 ]; then
+            die "${VERSION} is older than the latest release ${latest}: Release Production releases no CLI for it, so its RCs get none either"
+          fi
 
       - name: Find the leap-cli version branch
         id: leap_cli
@@ -213,6 +250,16 @@ jobs:
             else
               echo "pin_changed=false" >> "$GITHUB_OUTPUT"
             fi
+          elif [ -n "$RELEASE_CANDIDATE" ]; then
+            # The installer tag is made by Release Production, so the CLI of an
+            # RC pins the RC's own commit (a pseudo-version). Fetched straight
+            # from GitHub: the module proxy may not have seen the commit yet.
+            sha="$(git -C release rev-parse HEAD)"
+            installer="$(installer_version_of release)"
+            (cd leap-cli \
+              && GOPRIVATE=github.com/tensorleap/helm-charts go get "github.com/tensorleap/helm-charts@${sha}" \
+              && GOPRIVATE=github.com/tensorleap/helm-charts go mod tidy)
+            echo "installer_version=${installer} at helm-charts ${sha:0:8}" >> "$GITHUB_OUTPUT"
           else
             installer="$(installer_version_of release)"
             git -C release rev-parse -q --verify "refs/tags/${installer}" >/dev/null \
@@ -236,11 +283,15 @@ jobs:
 
       # After the build, so a CLI that doesn't build tags nothing. Checks the
       # skills against this CLI first; a dry run stops there, and also proves
-      # the token may tag the skills.
+      # the token may tag the skills. A release candidate gets a skills-vN-rc.M
+      # tag (the script reads RELEASE_CANDIDATE).
       - name: Tag the skills and pin leap-cli to them
         id: skills
         run: tools/scripts/resolve-skills-ref.sh skills leap-cli
 
+      # A release candidate's commit stays off the version branch: its tag is
+      # the only ref that holds it. Production then commits on a branch with no
+      # RC commits, and compares its output fields with the last production CLI.
       - name: Commit to the leap-cli version branch
         if: ${{ !inputs.dry_run }}
         working-directory: leap-cli
@@ -258,14 +309,19 @@ jobs:
           if git diff --cached --quiet; then
             echo "Nothing to commit: the branch already matches Tensorleap ${VERSION}"
           else
-            git commit -q -m "Update for Tensorleap ${VERSION}: installer ${INSTALLER}, node-server API ${API}${SKILLS:+, skills ${SKILLS}}"
+            git commit -q -m "Update for Tensorleap ${RELEASE_CANDIDATE:-$VERSION}: installer ${INSTALLER}, node-server API ${API}${SKILLS:+, skills ${SKILLS}}"
           fi
-          # Creates the branch when it started from master.
-          git push origin "HEAD:refs/heads/${VERSION}"
+          if [ -n "$RELEASE_CANDIDATE" ]; then
+            echo "Not pushed to ${VERSION}: the tag of ${RELEASE_CANDIDATE}'s CLI will hold this commit"
+          else
+            # Creates the branch when it started from master.
+            git push origin "HEAD:refs/heads/${VERSION}"
+          fi
 
       # The CLI keeps its own v0.0.N numbers: the next one after the latest
       # release, or the tag already on this commit when nothing changed (or on a
-      # re-run). A dry run only reports what a real run would push.
+      # re-run). A dry run only reports what a real run would push. A release
+      # candidate gets a prerelease of that next number, v0.0.N-rc.M.
       - name: Decide the leap-cli version
         id: tag
         working-directory: leap-cli
@@ -275,6 +331,11 @@ jobs:
           PIN_CHANGED: ${{ steps.installer.outputs.pin_changed }}
           SKILLS: ${{ steps.skills.outputs.skills_ref }}
         run: |
+          if [ -n "$RELEASE_CANDIDATE" ]; then
+            DETAILS="installer ${INSTALLER}, node-server API ${API}${SKILLS:+, skills ${SKILLS}}" \
+              ../tools/scripts/resolve-cli-rc-tag.sh .
+            exit 0
+          fi
           # A real run has committed by now; a dry run predicts whether it would.
           would_commit=false
           if [ -n "$DRY_RUN" ] && { [ -n "$(git status --porcelain -- pkg/tensorleapapi pkg/version/skills-ref)" ] || [ "$PIN_CHANGED" = true ]; }; then
@@ -331,6 +392,14 @@ jobs:
             if [ -n "$DRY_RUN" ]; then
               echo "### Dry run: would release leap-cli ${CLI_TAG} for Tensorleap ${VERSION}"
               echo "Nothing was pushed."
+            elif [ -n "$RELEASE_CANDIDATE" ]; then
+              echo "### leap-cli ${CLI_TAG} for Tensorleap ${RELEASE_CANDIDATE} (prerelease)"
+              echo "Only people testing this release candidate need it. Everyone else keeps getting the latest release."
+              echo ""
+              echo '```bash'
+              echo "curl -sL https://raw.githubusercontent.com/tensorleap/leap-cli/master/install.sh | TAG=${CLI_TAG} bash"
+              echo '```'
+              echo "After installing, restart the AI assistant: a running one keeps the \`leap mcp\` it started with."
             else
               echo "### leap-cli ${CLI_TAG} for Tensorleap ${VERSION}"
             fi
@@ -338,8 +407,8 @@ jobs:
             echo "| | |"
             echo "|---|---|"
             echo "| leap-cli version | \`${CLI_TAG}\` (${CLI_NOTE}) |"
-            echo "| Tensorleap version | \`${VERSION}\` |"
-            echo "| leap-cli branch | ${branch} |"
+            echo "| Tensorleap version | \`${RELEASE_CANDIDATE:-$VERSION}\` |"
+            echo "| leap-cli branch | ${branch}${RELEASE_CANDIDATE:+ (the commit is on the tag only)} |"
             echo "| Installer | \`${INSTALLER}\` |"
             echo "| node-server API | \`${PREVIOUS_API}\` → \`${API}\` |"
             echo "| Skills | ${skills} |"
@@ -379,3 +448,14 @@ jobs:
         env:
           CLI_TAG: ${{ steps.tag.outputs.cli_tag }}
         run: tools/scripts/wait-for-cli-release.sh "$CLI_TAG"
+
+      # The published binary, as a user downloads it: it reports this version
+      # and ships the skills tag pinned above, which tensorleap/skills has. A
+      # release candidate's CLI must also be a prerelease, or install.sh would
+      # hand it to everyone.
+      - name: Check the released leap-cli
+        if: ${{ !inputs.dry_run }}
+        env:
+          CLI_TAG: ${{ steps.tag.outputs.cli_tag }}
+          SKILLS: ${{ steps.skills.outputs.skills_ref }}
+        run: tools/scripts/check-cli-release.sh "$CLI_TAG" "$SKILLS"

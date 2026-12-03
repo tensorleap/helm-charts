@@ -7,13 +7,13 @@ This document describes all GitHub Actions workflows and reusable actions in the
 ## Workflows Overview
 
 ### Main Release Workflows
-- **`release_candidate.yml`** - Creates RC branch, bumps version, releases charts and RC manifest
+- **`release_candidate.yml`** - Creates RC branch, bumps version, releases charts and RC manifest, then publishes the RC's leap-cli as a prerelease
 - **`release_production.yml`** - Preflight checks (contracts, installer version, leap-cli dry run), then removes RC suffix, pins image tags to the release version, tags the installer module, releases charts and production manifest, generates release notes, releases leap-cli and the airgap pack, installs the exact manifest + CLI pair, notifies Slack
-- **`patch.yml`** - Manual patch workflow: Bumps the patch version (or only the RC suffix when `bump` is unchecked), releases charts and manifest
+- **`patch.yml`** - Manual patch workflow: Bumps the patch version (or only the RC suffix when `bump` is unchecked), releases charts and manifest, then publishes the RC's leap-cli as a prerelease
 
 ### Supporting Workflows
 - **`_install_server.yml`** - Reusable workflow to install Tensorleap server using leap-cli
-- **`_release_cli.yml`** ("Release CLI") - Releases leap-cli for a production version (callable + manual; dry-run mode)
+- **`_release_cli.yml`** ("Release CLI") - Releases leap-cli for a production version, or as a prerelease for a release candidate (callable + manual; dry-run mode)
 - **`release_airgap_pack.yml`** - Builds and uploads airgap pack to S3 (callable + manual)
 - **`update_images.yml`** - Waits for web-ui build, updates image tags in charts
 - **`ecr_public_cleanup.yml`** - Weekly (Sunday night) and manual: deletes feature-branch / untagged / master images at least 30 days old from the public ECR registry; manual runs are dry run by default
@@ -93,15 +93,28 @@ This document describes all GitHub Actions workflows and reusable actions in the
                        │
                        ▼
 ┌─────────────────────────────────────────────────────────────────┐
+│ Job: release-cli (newest version, RC on its version branch)     │
+│   └─ Uses _release_cli.yml with release_candidate: X.X.X-rc.N   │
+│       └─ leap-cli v0.0.N-rc.M, a prerelease                     │
+└──────────────────────┬──────────────────────────────────────────┘
+                       │
+                       ▼
+┌─────────────────────────────────────────────────────────────────┐
 │ Job: install-server                                             │
 │   └─ Uses _install_server.yml with tag from release job         │
+│       └─ cli_tag: the prerelease just published (the dry run's  │
+│          binary when there is none)                             │
 └─────────────────────────────────────────────────────────────────┘
 ```
+
+Before `release`, the `preflight` and `cli-dry-run` jobs run the checks described
+in `DEVELOPER-GUIDE.md` ("What a release candidate checks").
 
 **Outputs:**
 - RC branch name (e.g., `1.5.9`)
 - Chart version (e.g., `1.5.9-rc.0`)
 - Manifest release with tag (e.g., `1.5.9-rc.0`)
+- leap-cli prerelease (e.g., `v0.0.170-rc.1`) for the people testing the RC
 
 ---
 
@@ -215,11 +228,13 @@ contracts line in the release thread.
 ## Workflow: `_release_cli.yml` ("Release CLI")
 
 **Purpose:** Release leap-cli for a production version. The CLI pins that
-release's exact installer code and node-server API.
+release's exact installer code and node-server API. For a release candidate it
+publishes the same CLI as a prerelease, `v0.0.N-rc.M`.
 
 **Triggers:**
 - `workflow_call`: Release Production calls it twice, once as a dry run before
-  anything is published and once for real.
+  anything is published and once for real. Release Candidate and Patch call the
+  dry run before they publish an RC, then call it with `release_candidate` set.
 - `workflow_dispatch` (manual): re-run a failed CLI release, or ship a CLI-only
   fix cherry-picked onto the newest leap-cli version branch.
 
@@ -230,6 +245,9 @@ release's exact installer code and node-server API.
   next number.
 - `dry_run` (default `false` when called, `true` when dispatched): regenerate,
   build and test only; push nothing.
+- `release_candidate` (optional, ignored on a dry run): the RC to publish a
+  prerelease CLI for, e.g. `1.6.120-rc.1`. The head of the version branch must
+  be that RC.
 
 **Flow:**
 
@@ -238,24 +256,33 @@ release's exact installer code and node-server API.
 │ Job: release-cli (one real release at a time)                   │
 │   ├─ Check out helm-charts tooling + the X.X.X release branch   │
 │   ├─ Refuse an unreleased or older version (real run only)      │
+│   │   └─ RC: refuse a branch head that is not that RC           │
 │   ├─ Check out leap-cli X.X.X (master if the branch is missing) │
 │   ├─ Regenerate pkg/tensorleapapi (regen-leap-cli-api.sh)       │
 │   │   └─ swagger.json from the shipped node-server image,       │
 │   │      node-server's own generator script at the same commit  │
 │   ├─ Pin the installer module                                   │
 │   │   ├─ dry run: replace with the release checkout             │
-│   │   └─ real run: go get helm-charts@vA.B.N (must match code)  │
+│   │   ├─ real run: go get helm-charts@vA.B.N (must match code)  │
+│   │   └─ RC: go get helm-charts@<the RC's commit>               │
 │   ├─ Build and test leap-cli                                    │
+│   ├─ Tag the skills and pin leap-cli to them                    │
+│   │   └─ skills-vN; RC: skills-vN-rc.M (resolve-skills-ref.sh)  │
 │   ├─ Commit to leap-cli X.X.X and push (real run only)          │
+│   │   └─ RC: commit only - the tag holds it, not the branch     │
 │   ├─ Decide the leap-cli version: the next v0.0.N, or the tag   │
 │   │   already on HEAD (a dry run reports it; a real run pushes) │
+│   │   └─ RC: the next v0.0.N-rc.M (resolve-cli-rc-tag.sh)       │
 │   ├─ Summarize: leap-cli v0.0.N for Tensorleap X.X.X            │
-│   └─ Wait for leap-cli's "Create release" (real run only)       │
+│   ├─ Wait for leap-cli's "Create release" (real run only)       │
+│   └─ Check the released leap-cli (check-cli-release.sh)         │
+│       └─ the published binary reports this version and ships    │
+│          the pinned skills tag; an RC's CLI is a prerelease     │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-**Outputs:** `cli_tag` (e.g. `v0.0.163`), `cli_note`, `installer_version`,
-`api_version`
+**Outputs:** `cli_tag` (e.g. `v0.0.163`, or `v0.0.164-rc.0` for a release
+candidate), `cli_note`, `installer_version`, `api_version`, `skills_ref`
 
 ---
 
@@ -302,8 +329,17 @@ release's exact installer code and node-server API.
                        │
                        ▼
 ┌─────────────────────────────────────────────────────────────────┐
+│ Job: release-cli (newest version only)                          │
+│   └─ Uses _release_cli.yml with release_candidate: X.X.X-rc.N   │
+│       └─ leap-cli v0.0.N-rc.M, a prerelease                     │
+└──────────────────────┬──────────────────────────────────────────┘
+                       │
+                       ▼
+┌─────────────────────────────────────────────────────────────────┐
 │ Job: install-server                                             │
 │   └─ Uses _install_server.yml with new RC tag                   │
+│       └─ cli_tag: the prerelease just published (the dry run's  │
+│          binary when there is none)                             │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -319,7 +355,8 @@ release's exact installer code and node-server API.
 **Inputs:**
 - `tag` (optional): Manifest tag to install (empty = latest)
 - `cli_tag` (optional): leap-cli release to install (empty = latest). Release
-  Production passes the CLI it just released.
+  Production passes the CLI it just released; Release Candidate and Patch pass
+  the RC's prerelease CLI.
 
 **Flow:**
 

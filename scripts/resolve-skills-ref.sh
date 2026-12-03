@@ -13,6 +13,12 @@
 #   reuse   that commit already carries a skills-vN tag -> pin that tag
 #   create  it doesn't -> tag it with the next free skills-vN and pin that
 #
+# A release candidate's CLI (RELEASE_CANDIDATE set, e.g. 1.6.120-rc.1) ships the
+# skills the same way, but takes no skills-vN: that number belongs to the
+# production release. A commit with no skills-vN tag gets skills-vN-rc.M, where
+# N is the next production number and M the next free one, or the rc tag it
+# already carries. Production runs don't read the rc tags.
+#
 # Before anything is pushed the skills are checked against the CLI being
 # released, the way leap-cli's "Create release" checks them again after the tag:
 # no leap command or flag they call may be missing, and no JSON output field
@@ -24,8 +30,9 @@
 #   DRY_RUN=1 scripts/resolve-skills-ref.sh ...   # plan and check; push nothing
 #
 # Both modes write the tag into the leap-cli checkout's skills-ref; committing
-# it is left to the caller. VERSION (the Tensorleap version) goes into the tag
-# message when set. Writes skills_ref, skills_action and skills_commit to
+# it is left to the caller. VERSION (the Tensorleap version), or
+# RELEASE_CANDIDATE when set, goes into the tag message. Writes skills_ref,
+# skills_action and skills_commit to
 # $GITHUB_OUTPUT when set. A leap-cli branch from before skills were pinned has
 # no skills-ref: nothing is tagged and skills_ref is empty.
 
@@ -37,6 +44,7 @@ REF_FILE="pkg/version/skills-ref"
 CHECKER="scripts/skillscheck"
 TAG_PREFIX="skills-v"
 DRY_RUN="${DRY_RUN:-}"
+RELEASE_CANDIDATE="${RELEASE_CANDIDATE:-}"
 
 skills="${1:-}"
 leap_cli="${2:-}"
@@ -78,9 +86,26 @@ if [ -n "$target" ]; then
   reason="main ($short) is already tagged"
 else
   last="$(sed -n "s#.*refs/tags/${TAG_PREFIX}\([0-9][0-9]*\)\(\^{}\)\{0,1\}\$#\1#p" <<<"$remote_tags" | sort -n | tail -1)"
-  action=create
-  target="${TAG_PREFIX}$((${last:-0} + 1))"
-  reason="main ($short) has no ${TAG_PREFIX}N tag${last:+; the latest is ${TAG_PREFIX}${last}}"
+  next="${TAG_PREFIX}$((${last:-0} + 1))"
+  if [ -z "$RELEASE_CANDIDATE" ]; then
+    action=create
+    target="$next"
+    reason="main ($short) has no ${TAG_PREFIX}N tag${last:+; the latest is ${TAG_PREFIX}${last}}"
+  else
+    # The rc numbers of $next: the one this commit carries, and the highest.
+    rc_pattern="s#^refs/tags/${next}-rc\.\([0-9][0-9]*\)\(\^{}\)\{0,1\}\$#\1#p"
+    rc_here="$(awk -v commit="$commit" '$1 == commit { print $2 }' <<<"$remote_tags" | sed -n "$rc_pattern" | sort -n | tail -1)"
+    rc_last="$(awk '{ print $2 }' <<<"$remote_tags" | sed -n "$rc_pattern" | sort -n | tail -1)"
+    if [ -n "$rc_here" ]; then
+      action=reuse
+      target="${next}-rc.${rc_here}"
+      reason="main ($short) is already tagged for a release candidate"
+    else
+      action=create
+      target="${next}-rc.$((${rc_last:--1} + 1))"
+      reason="main ($short) has no ${TAG_PREFIX}N tag; a release candidate takes an rc tag of the next one, ${next}"
+    fi
+  fi
 fi
 
 # leap-cli's "Create release" compares the output fields with the release
@@ -100,6 +125,7 @@ echo "Checking the skills at $short against this leap-cli${prev:+ (output fields
 (cd "$leap_cli" && go run "./$CHECKER" check "$skills/skills" "$work/prev-fields.json") \
   || die "the skills on tensorleap/skills main ($short) don't work with this leap-cli. Fix the skills on main, or bring the command they need onto this leap-cli branch, then run again"
 
+released_with="${RELEASE_CANDIDATE:-${VERSION:-}}"
 if [ "$action" = create ]; then
   if [ -n "$DRY_RUN" ]; then
     # Nothing is created, but the remote still authenticates the push, so a
@@ -110,7 +136,7 @@ if [ "$action" = create ]; then
   else
     git -C "$skills" -c user.name="github-actions[bot]" \
       -c user.email="github-actions[bot]@users.noreply.github.com" \
-      tag -a "$target" "$commit" -m "Skills ${target}${VERSION:+, released with Tensorleap ${VERSION}}"
+      tag -a "$target" "$commit" -m "Skills ${target}${released_with:+, released with Tensorleap ${released_with}}"
     git -C "$skills" push origin "refs/tags/${target}"
   fi
 fi
