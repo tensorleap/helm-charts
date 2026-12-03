@@ -1,4 +1,4 @@
-image_tag: master-18e575bd
+image_tag: master-d8a69949
 image: public.ecr.aws/tensorleap/web-ui
 
 ingress:
