@@ -1,9 +1,9 @@
-public.ecr.aws/tensorleap/engine-generic:master-4ea94e21-py310
-public.ecr.aws/tensorleap/engine-generic:master-4ea94e21-py311
-public.ecr.aws/tensorleap/engine-generic:master-4ea94e21-py312
-public.ecr.aws/tensorleap/engine-generic:master-4ea94e21-py38
-public.ecr.aws/tensorleap/engine-generic:master-4ea94e21-py39
-public.ecr.aws/tensorleap/engine:master-4ea94e21
+public.ecr.aws/tensorleap/engine-generic:1.6.119-ae3bbec9-py310
+public.ecr.aws/tensorleap/engine-generic:1.6.119-ae3bbec9-py311
+public.ecr.aws/tensorleap/engine-generic:1.6.119-ae3bbec9-py312
+public.ecr.aws/tensorleap/engine-generic:1.6.119-ae3bbec9-py38
+public.ecr.aws/tensorleap/engine-generic:1.6.119-ae3bbec9-py39
+public.ecr.aws/tensorleap/engine:1.6.119-ae3bbec9
 public.ecr.aws/tensorleap/mirror/docker.elastic.co/eck/eck-operator:2.8.0
 public.ecr.aws/tensorleap/mirror/docker.io/library/elasticsearch:8.10.1
 public.ecr.aws/tensorleap/mirror/docker.io/library/mongo:6.0.5
@@ -17,6 +17,6 @@ public.ecr.aws/tensorleap/mirror/quay.io/keycloak/keycloak:26.3.2
 public.ecr.aws/tensorleap/mirror/quay.io/minio/minio:RELEASE.2021-12-20T22-07-16Z
 public.ecr.aws/tensorleap/mirror/registry.k8s.io/ingress-nginx/controller:v1.10.0
 public.ecr.aws/tensorleap/mirror/registry.k8s.io/ingress-nginx/kube-webhook-certgen:v1.4.0
-public.ecr.aws/tensorleap/node-server:master-dbd9233f
+public.ecr.aws/tensorleap/node-server:1.6.119-dbd9233f
 public.ecr.aws/tensorleap/pippin:master-8c337458
-public.ecr.aws/tensorleap/web-ui:master-90d39b5c
+public.ecr.aws/tensorleap/web-ui:1.6.119-90d39b5c
