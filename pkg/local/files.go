@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -241,7 +242,7 @@ func resolveInsideDataDir(path string) (string, bool) {
 
 // ErrSudoNeedsTerminal is shown in place of sudo's own "a terminal is required
 // to read the password; either use the -S option...".
-var ErrSudoNeedsTerminal = errors.New("this step needs sudo, and there is no terminal here to type its password: run the same command in your own terminal, or from an account whose sudo asks for no password")
+var ErrSudoNeedsTerminal = errors.New("this step needs sudo, and there is no terminal here to type its password: run the same command in your own terminal, or from an account whose sudo asks for no password. To make later installs need no sudo at all, run `sudo leap server prepare` once")
 
 // sudo asks for its password on /dev/tty, not stdin: with a terminal it is left to ask.
 func requireSudo() error {
@@ -274,6 +275,39 @@ func runMaybeSudo(useSudo bool, args ...string) error {
 // through sudo otherwise.
 func runAsRoot(args ...string) error {
 	return runMaybeSudo(true, args...)
+}
+
+const (
+	shellProfilePath       = "/etc/profile.d/tensorleap.sh"
+	legacyShellProfilePath = "/etc/profile.d/tensorleap-kubeconfig.sh"
+)
+
+// WriteShellProfile drops a login-shell profile script so every local user's
+// shell finds the install with no per-user setup:
+//
+//	KUBECONFIG   → kubectl/helm reach the shared, group-readable kubeconfig
+//	TL_DATA_DIR  → the leap CLI finds the data dir, so a custom --data-dir is
+//	               discoverable by other users without re-passing the flag
+//
+// It runs as root only when the script is missing or stale, so an install after
+// `leap server prepare` needs no sudo. Both values are plain filesystem paths
+// with no shell metacharacters, so echoing them is safe. The older
+// kubeconfig-only drop-in is removed so an upgrade doesn't leave two files.
+func WriteShellProfile() error {
+	if runtime.GOOS != "linux" {
+		return nil
+	}
+	kubeConfig, dataDir := GetKubeConfigPath(), GetServerDataDir()
+	want := "export KUBECONFIG=" + kubeConfig + "\nexport TL_DATA_DIR=" + dataDir + "\n"
+	if got, err := os.ReadFile(shellProfilePath); err == nil && string(got) == want {
+		if _, err := os.Lstat(legacyShellProfilePath); os.IsNotExist(err) {
+			return nil
+		}
+	}
+	script := "echo 'export KUBECONFIG=" + kubeConfig + "' > " + shellProfilePath + " && " +
+		"echo 'export TL_DATA_DIR=" + dataDir + "' >> " + shellProfilePath + " && " +
+		"rm -f " + legacyShellProfilePath
+	return runAsRoot("sh", "-c", script)
 }
 
 // runAsRootQuiet runs a command as root without ever prompting for a password
