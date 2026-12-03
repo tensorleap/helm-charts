@@ -123,6 +123,58 @@ Bar charts draw a whisker per point; line charts shade a band around the
 line instead (crowds less with many x buckets) that closes onto the line at
 a point with no spread (single sample, or an empty bucket).
 
+### Compare top panel (model-version comparison, new)
+Opened from the dashboard top panel: pick a **reference** and **candidate**
+version; web-ui's `CompareTopPanel.tsx` calls node-server's compare-stats
+endpoint, backed by `node-server/src/modelmetrics/compareQuery.ts`
+(`buildCompareQuery`/`parseCompareAggregations`), then renders an overall
+verdict chip plus a **Failure modes · by verb** section
+(`web-ui/src/dashboard/top-panel/compareVersions.ts`). Distinct from the
+Analytics dashlet's field compare (Flow B #12-14) — this reads matched
+failure modes (from Insights) and overall/per-split/per-population stats for
+the two versions side by side.
+- **Verbs are now `improved | regressed | new | held`** (`VERBS`,
+  `compareVersions.ts`) — the old `fixed` and `few` verbs are gone; a
+  reference-only failure mode that the candidate didn't regress is `improved`
+  (no more "fixed" distinction), and "too few samples to call" folds into
+  `held` (`change.tooFew` is still tracked and surfaced in text, just not as
+  its own verb/chip).
+- **A failure mode can now be read on more than one metric**
+  (`ownMetrics`/`failureModeFields`, plural — replacing the old singular
+  `ownMetric`/`failureModeField`). The first metric decides the card's verb;
+  the rest show as a `+N` badge (or `MIXED` in amber if any of them moved the
+  opposite way) on the failure-mode card, expanded in the detail view.
+- **Verdict is now gap-closed, not just direction**: `gapToRest` computes how
+  far behind the rest of the data the reference was on a failure mode's
+  metric; `readFailureModes` scores the candidate by the share of that gap it
+  closed (`MIN_GAP_SHARE = 0.2` placeholder, not yet calibrated) with a 95%
+  margin, and sorts `improved` entries by how much of the gap they closed.
+  The detail view shows a **Gap closed N% ± M%** chip when computable.
+- **Global KPIs (new field type)**: a metric function can now return
+  `List[List[GlobalKpiElement]]` (`label`, `numerator`, `denominator` —
+  `code_loader/contract/datasetclasses.py`), a ratio-of-sums KPI (e.g.
+  recall, IoU) distinct from the older scalar `metrics.kpi_*` convention.
+  Engine's `MetricsAggregation._convert_confusion_matrix_elements`
+  (`engine/src_tensorleap/trainer/metrics/metricsaggregation.py`) extracts
+  these alongside confusion-matrix elements; `Reporter.batch_report`
+  (`engine/src_tensorleap/reporter/reporter.py`) writes them to each sample
+  doc's new `global_kpis` field, tagged with a `bucket` (CRC32 of the sample
+  id mod 32) used later for a leave-one-bucket-out margin. node-server's
+  `compareQuery.ts` aggregates `global_kpis` as a **nested** ES aggregation,
+  summed by name/bucket/label (`globalKpiAggs`/`toGlobalKpis`/`sumGlobalKpis`),
+  and returns `VersionStats.globalKpis`. web-ui's `withGlobalKpis` folds these
+  into the regular per-field stats (`globalKpiStats`/`globalKpiPairs`) so they
+  read like any other compare field, exposed both **pooled** (one ratio over
+  all labels) and **macro** (mean of per-label ratios, field suffix `.macro`)
+  via `globalKpiFields`; `bucketMargin` gives the macro/pooled field's
+  significance margin from the per-bucket sums. A project whose KPI has over
+  1,000 labels gets no per-label breakdown from node-server (ES bucket cap),
+  so its macro field silently falls back to the pooled ratio.
+- **Bar scaling**: split bars (`SplitBars`) now scale via `barHeight`
+  (`compareVersions.ts`) — an axis starting near the lowest value (10%
+  padding via `addOffsetToDomain`) instead of at 0, so small inter-version
+  differences are visible instead of flattened against a tall bar.
+
 ---
 
 ## Dashlet empty-state taxonomy (do not conflate these)

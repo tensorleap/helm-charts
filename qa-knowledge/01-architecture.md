@@ -125,8 +125,8 @@ Deployment, `redis-<jobId>` Pod+Service.
 
 | Workload | Service:port | Image (snapshot) |
 |---|---|---|
-| web-ui | `tensorleap-web-ui:8080` | `public.ecr.aws/tensorleap/web-ui:master-18e575bd` |
-| node-server | `tensorleap-node-server:80` → pod `:4000` | `public.ecr.aws/tensorleap/node-server:master-f0a3ff82` |
+| web-ui | `tensorleap-web-ui:8080` | `public.ecr.aws/tensorleap/web-ui:master-d8a69949` |
+| node-server | `tensorleap-node-server:80` → pod `:4000` | `public.ecr.aws/tensorleap/node-server:master-e75ad4ae` |
 | mongodb | `mongodb:27017` | `mongo:6.0.5` |
 | rabbitmq | `rabbitmq:5672` (amqp) + `:15672` (mgmt UI) | `rabbitmq:3.9.22` |
 | minio (bucket `session`) | `tensorleap-minio:9000` (api) + `:9001` (console) | `minio RELEASE.2021-12-20T22-07-16Z` |
@@ -134,8 +134,8 @@ Deployment, `redis-<jobId>` Pod+Service.
 | keycloak | `keycloak-http` | `keycloak:26.3.2` |
 | ingress-nginx | `:80/:443` (host 4589/443) | `ingress-nginx/controller:v1.10.0` |
 | zot registry | `tensorleap-registry:5000` (host 5699) | `zot v2.1.15` |
-| engine / orchestrator / engine jobs | (no static svc; orchestrator is a Deployment) | `public.ecr.aws/tensorleap/engine:master-4243704b` |
-| engine-generics | (runtime Deployment) | `public.ecr.aws/tensorleap/engine-generic:master-4243704b-py{38,39,310,311,312}` |
+| engine / orchestrator / engine jobs | (no static svc; orchestrator is a Deployment) | `public.ecr.aws/tensorleap/engine:master-d4d68edb` |
+| engine-generics | (runtime Deployment) | `public.ecr.aws/tensorleap/engine-generic:master-d4d68edb-py{38,39,310,311,312}` |
 | pippin (dep builder) | (job init container) | `public.ecr.aws/tensorleap/pippin:master-8c337458` |
 | per-job redis | `redis-<jobId>:6379` (runtime) | `docker.io/library/redis:8.6-alpine` |
 | datadog agent | DaemonSet | `public.ecr.aws/tensorleap/mirror/gcr.io/datadoghq/agent:7.52.0` (mirrored from `gcr.io`, per `#495`) |
@@ -159,7 +159,7 @@ Deployment, `redis-<jobId>` Pod+Service.
 
 - `charts/tensorleap/Chart.yaml` `version` — a **minor** bump (`1.5.x → 1.6.0`)
   signals **cluster reinstall required** (the installer compares minor versions;
-  reinstall wipes the cluster). Current snapshot: tensorleap `1.6.120`, infra `1.1.11`.
+  reinstall wipes the cluster). Current snapshot: tensorleap `1.6.121`, infra `1.1.11`.
 - `pkg/version/version.go` — the Go installer (`leap server`) version. `leap server info` prints it.
 - Reinstall is also triggered by an infra version change or a manifest
   appVersion/schemaVersion change (see `DEVELOPER-GUIDE.md`).

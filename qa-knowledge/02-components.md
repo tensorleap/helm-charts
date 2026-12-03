@@ -353,7 +353,11 @@ deps pinned exactly; bundled tarballs updated via `helm dependency build`.
 `pack`/`pack-installation` (airgap), `create-manifest`, **`tools`** (embedded k3d +
 kubectl pre-wired to context `k3d-tensorleap`), `reset-password <email> [--password]`
 (execs into the Keycloak pod, sets a temporary password via `kcadm` and revokes the
-user's sessions — the fallback when self-service email reset can't reach the relay).
+user's sessions — the fallback when self-service email reset can't reach the relay),
+`prepare [--data-dir]` (leap-cli-side, Unix-only: one-time root setup — tensorleap
+group + membership, data dir, login-shell profile — so later `install`/`upgrade`
+need no sudo; `install.sh` runs it automatically when installing the CLI with sudo
+on Linux; `leap-cli cmd/server/prepare.go`).
 
 **Self-service password reset.** The `tensorleap` Keycloak login theme
 (ConfigMap `keycloak-tensorleap-theme`, mounted at `/opt/keycloak/themes/tensorleap`)
@@ -420,7 +424,14 @@ from `helm-charts`. Config at `~/.config/tensorleap/config.yaml`
 `leap_integration.py`): `tensorleap_load_model`, `tensorleap_preprocess`,
 `tensorleap_input_encoder(name, channel_dim, foundation: Optional[FoundationInput]=None, frame_dim: Optional[int]=None)`,
 `tensorleap_gt_encoder(name)`,
-`tensorleap_custom_metric(name, direction, ...)`,
+`tensorleap_custom_metric(name, direction, ...)` (return type may be
+`List[float|int|None]`, `List[List[ConfusionMatrixElement]]`, the newer
+`List[List[GlobalKpiElement]]` (a label + numerator/denominator pair per
+sample, for set-level ratio KPIs like recall/IoU — aggregated engine-side in
+`reporter.py`/`metricsaggregation.py` into a `global_kpis` doc field, bucketed
+by `crc32(sample_id) % 32` so node-server can read a KPI's noise across
+buckets; `code-loader/code_loader/contract/datasetclasses.py`), `NDArray[np.float32]`,
+or a dict of these),
 `tensorleap_custom_visualizer(name, visualizer_type: LeapDataType)`,
 `tensorleap_custom_loss`, `tensorleap_metadata`, `tensorleap_integration_test`.
 Encoder contract: `(idx, preprocess: PreprocessResponse) -> np.ndarray` of dtype
