@@ -20,7 +20,7 @@ leap server tools k3d cluster list                 # expect cluster "tensorleap"
 docker ps | grep k3d-tensorleap                    # k3d nodes are docker containers
 
 # Installer + data dir
-leap server info                                   # installer version, data dir
+leap server --info                                 # installer version, data dir
 
 # Everything in the namespace
 kubectl -n tensorleap get all
