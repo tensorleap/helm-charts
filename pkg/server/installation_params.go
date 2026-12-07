@@ -35,6 +35,7 @@ type InstallationParams struct {
 	ProxyUrl                    string                 `json:"proxyUrl"`
 	PipIndexUrl                 string                 `json:"pipIndexUrl,omitempty"`
 	PipExtraIndexUrl            string                 `json:"pipExtraIndexUrl,omitempty"`
+	PythonPackagesDir           string                 `json:"pythonPackagesDir,omitempty"`
 	RegistryPort                uint                   `json:"registryPort"`
 	DisableMetrics              bool                   `json:"disableMetrics"`
 	DatasetDirectory_DEPRECATED string                 `json:"datasetDirectory,omitempty" yaml:"datasetDirectory,omitempty"`
@@ -241,6 +242,9 @@ func InitInstallationParamsFromFlags(flags *InstallFlags, isAirgap bool) (*Insta
 		if flags.PipExtraIndexUrl == "" {
 			flags.PipExtraIndexUrl = previousParams.PipExtraIndexUrl
 		}
+		if flags.PythonPackagesDir == "" {
+			flags.PythonPackagesDir = previousParams.PythonPackagesDir
+		}
 
 		isRemoveInstallationNotSet := flags.ClearInstallationImages == nil
 		if isRemoveInstallationNotSet {
@@ -257,6 +261,11 @@ func InitInstallationParamsFromFlags(flags *InstallFlags, isAirgap bool) (*Insta
 
 	if flags.DisableAuth == nil {
 		flags.DisableAuth = new(bool)
+	}
+
+	pythonPackagesDir, err := InitPythonPackagesDir(flags.PythonPackagesDir)
+	if err != nil {
+		return nil, err
 	}
 
 	warnIfPlaintextOnRealDomain(flags.Domain, tlsParams.Enabled)
@@ -278,6 +287,7 @@ func InitInstallationParamsFromFlags(flags *InstallFlags, isAirgap bool) (*Insta
 		ProxyUrl:                flags.ProxyUrl,
 		PipIndexUrl:             flags.PipIndexUrl,
 		PipExtraIndexUrl:        flags.PipExtraIndexUrl,
+		PythonPackagesDir:       pythonPackagesDir,
 		CpuLimit:                flags.CpuLimit,
 		ClusterMemoryGb:         flags.ClusterMemoryGb,
 		TLSParams:               *tlsParams,
@@ -1018,6 +1028,8 @@ func (params *InstallationParams) GetServerHelmValuesParams(versionTag string) *
 		ProxyEnv:               proxyEnvs,
 		PipIndexUrl:            params.PipIndexUrl,
 		PipExtraIndexUrl:       params.PipExtraIndexUrl,
+		PythonPackagesDir:      params.PythonPackagesDir,
+		IsAirgap:               params.IsAirgap,
 		KeycloakEnabled:        !params.DisabledAuth,
 		DisableAuth:            params.DisabledAuth,
 		InstalledServerVersion: versionTag,
@@ -1133,6 +1145,9 @@ func (params *InstallationParams) GetCreateK3sClusterParams() *k3d.CreateK3sClus
 		fmt.Sprintf("%v:%v", standaloneDir, local.DEFAULT_DATA_DIR),
 	}
 	volumes = append(volumes, params.DatasetVolumes...)
+	if params.PythonPackagesDir != "" {
+		volumes = append(volumes, fmt.Sprintf("%s:%s:ro", params.PythonPackagesDir, params.PythonPackagesDir))
+	}
 
 	useGpu := params.IsUseGpu()
 	var tlsPort *uint
