@@ -51,6 +51,16 @@ global:
     cert: ""
     key: ""
 
+  # Folder of wheel files (.whl) that dependency builds install from. Mounted
+  # read-only at `path` into the dependency build, the leap push check and
+  # node-server. The folder comes from `existingClaim` when set, otherwise from
+  # `hostPath` (default: `path`) on the node. Off by default.
+  pythonPackages:
+    enabled: false
+    path: ""
+    hostPath: ""
+    existingClaim: ""
+
   elasticsearch:
     enabled: true
     url: ""
