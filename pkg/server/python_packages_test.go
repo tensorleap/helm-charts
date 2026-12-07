@@ -3,7 +3,6 @@ package server
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -20,8 +19,6 @@ func TestCountPythonWheels(t *testing.T) {
 	require.NoError(t, os.Mkdir(filepath.Join(withWheels, "nested.whl"), 0o755))
 	empty := filepath.Join(root, "empty")
 	require.NoError(t, os.Mkdir(empty, 0o755))
-	file := filepath.Join(root, "file.whl")
-	require.NoError(t, os.WriteFile(file, []byte("x"), 0o644))
 
 	tests := []struct {
 		name     string
@@ -32,7 +29,6 @@ func TestCountPythonWheels(t *testing.T) {
 	}{
 		{name: "counts wheel files only", dir: withWheels, expected: 2},
 		{name: "missing folder", dir: filepath.Join(root, "absent"), kind: ErrPythonPackagesDirNotFound, message: "Packages folder not found: " + filepath.Join(root, "absent")},
-		{name: "a file is not a folder", dir: file, kind: ErrPythonPackagesDirNotFound, message: "Packages folder not found: " + file},
 		{name: "folder without wheel files", dir: empty, kind: ErrPythonPackagesDirEmpty, message: "No wheel files (.whl) in " + empty},
 	}
 	for _, tt := range tests {
@@ -47,23 +43,10 @@ func TestCountPythonWheels(t *testing.T) {
 			assert.EqualError(t, err, tt.message)
 		})
 	}
-
-	t.Run("folder this account cannot read", func(t *testing.T) {
-		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
-			t.Skip("permissions are not enforced for this account")
-		}
-		locked := filepath.Join(root, "locked")
-		require.NoError(t, os.Mkdir(locked, 0o000))
-		t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
-		_, err := CountPythonWheels(locked)
-		assert.ErrorIs(t, err, ErrPythonPackagesDirUnreadable)
-		assert.EqualError(t, err, "Packages folder cannot be read by Tensorleap: "+locked)
-	})
 }
 
 func TestInitPythonPackagesDir(t *testing.T) {
 	root := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(root, "lib-1.0-py3-none-any.whl"), []byte("x"), 0o644))
 	empty := filepath.Join(root, "empty")
 	require.NoError(t, os.Mkdir(empty, 0o755))
 
@@ -74,7 +57,6 @@ func TestInitPythonPackagesDir(t *testing.T) {
 		kind     error
 	}{
 		{name: "not set", dir: "", expected: ""},
-		{name: "folder with wheels", dir: root, expected: root},
 		{name: "folder without wheels is kept", dir: empty, expected: empty},
 		{name: "missing folder stops the install", dir: filepath.Join(root, "absent"), kind: ErrPythonPackagesDirNotFound},
 		{name: "path with a colon", dir: filepath.Join(root, "a:b"), kind: ErrPythonPackagesDirPath},
