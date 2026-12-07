@@ -42,6 +42,8 @@ type ServerHelmValuesParams struct {
 	ProxyEnv               map[string]string `json:"proxyEnv"`
 	PipIndexUrl            string            `json:"pipIndexUrl"`
 	PipExtraIndexUrl       string            `json:"pipExtraIndexUrl"`
+	PythonPackagesDir      string            `json:"pythonPackagesDir"`
+	IsAirgap               bool              `json:"isAirgap"`
 	KeycloakEnabled        bool              `json:"keycloakEnabled"`
 	DisableAuth            bool              `json:"disableAuth"`
 	InstalledServerVersion string            `json:"installedServerVersion"`
@@ -265,7 +267,7 @@ func CreateTensorleapChartValues(params *ServerHelmValuesParams) (Record, error)
 		datadogEnvs = append(datadogEnvs, map[string]string{"name": key, "value": value})
 	}
 
-	return Record{
+	values := Record{
 		"tensorleap-engine": Record{
 			"gpu":                  params.Gpu,
 			"gpu_count":            params.GpuCount,
@@ -310,7 +312,17 @@ func CreateTensorleapChartValues(params *ServerHelmValuesParams) (Record, error)
 				"env": datadogEnvs,
 			},
 		},
-	}, nil
+	}
+	if params.PythonPackagesDir != "" {
+		values["global"].(Record)["pythonPackages"] = Record{
+			"enabled": true,
+			"path":    params.PythonPackagesDir,
+		}
+	}
+	if params.IsAirgap {
+		values["tensorleap-node-server"].(Record)["isAirgap"] = true
+	}
+	return values, nil
 }
 
 func CreateInfraChartValues(params *InfraHelmValuesParams) Record {

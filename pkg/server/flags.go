@@ -78,6 +78,7 @@ type InstallFlags struct {
 	ProxyUrl                string   `json:"ProxyUrl"`
 	PipIndexUrl             string   `json:"pipIndexUrl,omitempty"`
 	PipExtraIndexUrl        string   `json:"pipExtraIndexUrl,omitempty"`
+	PythonPackagesDir       string   `json:"pythonPackagesDir,omitempty"`
 	CpuLimit                string   `json:"cpuLimit,omitempty"`
 	ClusterMemoryGb         uint     `json:"clusterMemoryGb,omitempty"`
 	DisableAuth             *bool    `json:"disableAuth,omitempty"`
@@ -98,6 +99,7 @@ func (flags *InstallFlags) SetFlags(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&flags.ProxyUrl, "proxy-url", "", "Proxy URL to be used for tensorleap server")
 	cmd.Flags().StringVar(&flags.PipIndexUrl, "pip-index-url", "", "Pip index URL used as the default for dependency builds (e.g. internal PyPI mirror on airgap); falls back to PIP_INDEX_URL env, then previous installation")
 	cmd.Flags().StringVar(&flags.PipExtraIndexUrl, "pip-extra-index-url", "", "Extra pip index URL for dependency builds; falls back to PIP_EXTRA_INDEX_URL env, then previous installation")
+	cmd.Flags().StringVar(&flags.PythonPackagesDir, "python-packages-dir", "", "Folder of wheel files (.whl) on this server. Use it alone when the server has no internet and no pip server, or with a pip server URL to add internal packages.")
 	cmd.Flags().StringVarP(&flags.DataDir, "data-dir", "d", "", "Directory to store tensorleap data, by default using /var/lib/tensorleap/standalone or previous data directory")
 	cmd.Flags().StringVar(&flags.CpuLimit, "cpu-limit", "", "Limit the CPU resources for the k3d cluster (e.g. 2 for 2 cores)")
 	cmd.Flags().UintVar(&flags.ClusterMemoryGb, "cluster-memory-gb", 0, "Total RAM (GiB) the orchestrator may schedule engine jobs against; 0 auto-detects from Docker")
@@ -111,6 +113,7 @@ func (flags *InstallFlags) SetFlags(cmd *cobra.Command) {
 	// complete directories (enable with `leap completion zsh` — see README).
 	_ = cmd.MarkFlagDirname("data-dir")
 	_ = cmd.MarkFlagDirname("dataset-volume")
+	_ = cmd.MarkFlagDirname("python-packages-dir")
 
 	flags.TLSFlags.SetFlags(cmd)
 }
