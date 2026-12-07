@@ -20,4 +20,8 @@ localBucketPath: ""
 pipIndexUrl: ""
 pipExtraIndexUrl: ""
 
+# Set by the installer on airgap installs: a dependency build that cannot fetch
+# packages then reports that no pip server URL or packages folder is set.
+isAirgap: false
+
 mongodb_image: public.ecr.aws/tensorleap/mirror/docker.io/library/mongo:6.0.5

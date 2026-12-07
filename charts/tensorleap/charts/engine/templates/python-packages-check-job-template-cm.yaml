@@ -1,0 +1,87 @@
+{{- if include "tensorleap.pythonPackages.enabled" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: python-packages-check-job-template-cm
+data:
+  job: |
+    apiVersion: batch/v1
+    kind: Job
+    metadata:
+      name: placeholder
+      labels:
+        pythonPackagesCheck: "true"
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            pythonPackagesCheck: "true"
+        spec:
+          priorityClassName: medium-priority
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          initContainers:
+            - name: prepare
+              image: {{ .Values.dependencies_image_name }}:{{ .Values.dependencies_image_tag }}
+              imagePullPolicy: IfNotPresent
+              workingDir: /app
+              command: ["poetry", "run", "python", "python_packages.py", "prepare", "--input", "/input", "--out", "/work"]
+              env:
+                - name: PYTHON_PACKAGES_DIR
+                  value: {{ .Values.global.pythonPackages.path | quote }}
+                - name: PYTHON_PACKAGES_DIR_ENABLED
+                  value: "true"
+              {{- if .Values.http_proxy }}
+                - name: HTTP_PROXY
+                  value: {{ .Values.http_proxy | quote }}
+              {{- end }}
+              {{- if .Values.https_proxy }}
+                - name: HTTPS_PROXY
+                  value: {{ .Values.https_proxy | quote }}
+              {{- end }}
+              {{- if .Values.no_proxy }}
+                - name: NO_PROXY
+                  value: {{ .Values.no_proxy | quote }}
+              {{- end }}
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: minio
+                  mountPath: /input
+                  subPath: placeholder
+                  readOnly: true
+                {{- include "tensorleap.pythonPackages.volumeMount" . | nindent 16 }}
+          containers:
+            - name: check
+              image: {{ .Values.generic_calculator_image }}:{{ .Values.image_tag }}-{{ .Values.generic_py_ver }}
+              imagePullPolicy: IfNotPresent
+              command: ["python", "/work/python_packages.py", "check", "--requirements", "/work/requirements.txt", "--folder", {{ .Values.global.pythonPackages.path | quote }}]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                {{- include "tensorleap.pythonPackages.volumeMount" . | nindent 16 }}
+          volumes:
+            - name: work
+              emptyDir: {}
+            - name: minio
+              persistentVolumeClaim:
+                claimName: tensorleap-minio
+            {{- include "tensorleap.pythonPackages.volume" . | nindent 12 }}
+{{- end }}

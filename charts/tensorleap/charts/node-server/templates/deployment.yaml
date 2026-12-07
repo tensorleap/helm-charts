@@ -100,6 +100,9 @@ spec:
           volumeMounts:
             - name: minio
               mountPath: /usr/minio
+          {{- if include "tensorleap.pythonPackages.enabled" . }}
+            {{- include "tensorleap.pythonPackages.volumeMount" . | nindent 12 }}
+          {{- end }}
           env:
             - name: NAMESPACE
               valueFrom:
@@ -121,3 +124,6 @@ spec:
             claimName: tensorleap-minio
         - name: shared
           emptyDir: {}
+      {{- if include "tensorleap.pythonPackages.enabled" . }}
+        {{- include "tensorleap.pythonPackages.volume" . | nindent 8 }}
+      {{- end }}
