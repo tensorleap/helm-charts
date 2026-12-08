@@ -150,6 +150,14 @@ the two versions side by side.
   closed (`MIN_GAP_SHARE = 0.2` placeholder, not yet calibrated) with a 95%
   margin, and sorts `improved` entries by how much of the gap they closed.
   The detail view shows a **Gap closed N% ± M%** chip when computable.
+- **Failure modes on a filter run count too, not just whole-dataset ones**
+  (`isTopFailureMode`, was `isGlobalFailureMode`) — any top-level insight (not
+  a sub-cluster) is read, whichever it was found on. For a filter-run one,
+  `scopeOf` (`compareVersions.ts`) resolves the filter (the largest reference
+  insight's `es_filters_used_in_analysis`), and `gapToRest`'s "rest of the
+  data" baseline becomes the rest of that filtered subset instead of the
+  whole dataset; the card's tooltip shows "found on the filter …" in that
+  case.
 - **Global KPIs (new field type)**: a metric function can now return
   `List[List[GlobalKpiElement]]` (`label`, `numerator`, `denominator` —
   `code_loader/contract/datasetclasses.py`), a ratio-of-sums KPI (e.g.
@@ -165,11 +173,20 @@ the two versions side by side.
   and returns `VersionStats.globalKpis`. web-ui's `withGlobalKpis` folds these
   into the regular per-field stats (`globalKpiStats`/`globalKpiPairs`) so they
   read like any other compare field, exposed both **pooled** (one ratio over
-  all labels) and **macro** (mean of per-label ratios, field suffix `.macro`)
-  via `globalKpiFields`; `bucketMargin` gives the macro/pooled field's
-  significance margin from the per-bucket sums. A project whose KPI has over
-  1,000 labels gets no per-label breakdown from node-server (ES bucket cap),
-  so its macro field silently falls back to the pooled ratio.
+  all labels) and **macro** (mean of per-label ratios, **over only the labels
+  the other version also measured** — a class one side never predicts is
+  excluded from both means, `macro(kpi, other)` in `compareVersions.ts` —
+  field suffix `.macro`) via `globalKpiFields`; `bucketMargin` gives the
+  macro/pooled field's significance margin from the per-bucket sums. A
+  project whose KPI has over 1,000 labels gets no per-label breakdown from
+  node-server (ES bucket cap), so its macro field silently falls back to the
+  pooled ratio.
+- **Overall verdict is by majority, not any-regression-wins** (`overallVerdict`,
+  `compareVersions.ts`): counts overall metrics that moved better vs. worse
+  and the chip/section follow whichever side has more; a tie is `held`. When
+  some metrics moved each way the verdict still picks the majority side but
+  adds a `MIXED` badge (amber) next to it, so one metric moving down no
+  longer alone flips a mostly-better candidate to `regressed`.
 - **Bar scaling**: split bars (`SplitBars`) now scale via `barHeight`
   (`compareVersions.ts`) — an axis starting near the lowest value (10%
   padding via `addOffsetToDomain`) instead of at 0, so small inter-version
