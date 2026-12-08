@@ -451,6 +451,28 @@ and pixel-range sanity. On the engine side this drives a separate GPU encoder pa
 [09-job-catalog.md](09-job-catalog.md) and `engine/docs/foundation-encoders.md`
 (source of truth for the encoder internals, not duplicated here).
 
+**Instance mask shape contract** (new): `tensorleap_instances_masks_encoder`/
+`tensorleap_false_positive_instances_encoder`'s mask must be one 2-D H x W
+grid — the input's size or a coarser grid with the same aspect ratio; an
+extra size-1 axis, per-channel copies, 1-D, or a mismatched-aspect-ratio grid
+all raise a descriptive error (`instance_mask_contract.py`:
+`instance_mask_shape_error`/`mask_size_error`). Checked both in the decorator
+(a project pushed before this check keeps working — only the integration's
+own top-level call is validated, not a call from inside another Tensorleap
+function) and as a new `instance_masks` push-time test payload
+(`LeapLoader._check_instance_masks`, `code-loader/code_loader/leaploader.py`).
+
+**Local-run-only metric/loss checks** (new, `metric_local_checks.py`, called
+from the decorators only off-platform): (1) **float16** — the engine
+downcasts float32/float64 tensors to float16 before metrics/losses run; a
+function whose result is only non-finite under float16 (not float32) now
+fails locally instead of silently passing platform-side. (2) **one value per
+sample** — a metric that returns one value per *batch* instead of per
+*sample* looks identical to a correct one when called on a single sample (as
+the integration test does); this reruns it on a doubled-up sample and expects
+two matching values, catching the mismatch the engine's `metric_router.
+check_metric_type` would otherwise silently drop with just a metric warning.
+
 Enums: `LeapDataType {Image,Text,Graph,HorizontalBar,ImageMask,TextMask,
 ImageWithBBox,ImageWithHeatmap,Video,Audio,PointCloud}`; `MetricDirection {Upward,Downward}`;
 `DataStateType {training,validation,test,unlabeled,additional}`;
