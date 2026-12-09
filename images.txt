@@ -1,9 +1,9 @@
-public.ecr.aws/tensorleap/engine-generic:master-4be4fc5a-py310
-public.ecr.aws/tensorleap/engine-generic:master-4be4fc5a-py311
-public.ecr.aws/tensorleap/engine-generic:master-4be4fc5a-py312
-public.ecr.aws/tensorleap/engine-generic:master-4be4fc5a-py38
-public.ecr.aws/tensorleap/engine-generic:master-4be4fc5a-py39
-public.ecr.aws/tensorleap/engine:master-4be4fc5a
+public.ecr.aws/tensorleap/engine-generic:master-53859b0e-py310
+public.ecr.aws/tensorleap/engine-generic:master-53859b0e-py311
+public.ecr.aws/tensorleap/engine-generic:master-53859b0e-py312
+public.ecr.aws/tensorleap/engine-generic:master-53859b0e-py38
+public.ecr.aws/tensorleap/engine-generic:master-53859b0e-py39
+public.ecr.aws/tensorleap/engine:master-53859b0e
 public.ecr.aws/tensorleap/mirror/docker.elastic.co/eck/eck-operator:2.8.0
 public.ecr.aws/tensorleap/mirror/docker.io/library/elasticsearch:8.10.1
 public.ecr.aws/tensorleap/mirror/docker.io/library/mongo:6.0.5
@@ -19,4 +19,4 @@ public.ecr.aws/tensorleap/mirror/registry.k8s.io/ingress-nginx/controller:v1.10.
 public.ecr.aws/tensorleap/mirror/registry.k8s.io/ingress-nginx/kube-webhook-certgen:v1.4.0
 public.ecr.aws/tensorleap/node-server:master-e75ad4ae
 public.ecr.aws/tensorleap/pippin:master-8c337458
-public.ecr.aws/tensorleap/web-ui:master-d0ebd4da
+public.ecr.aws/tensorleap/web-ui:master-9330a5cf
