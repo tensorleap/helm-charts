@@ -1,18 +1,18 @@
 {
   "_note": "Baselines the QA KB was last verified against. The maintenance agent diffs each repo's track_branch HEAD against built_from_sha to find changes, then bumps these values in its PR. If built_from_sha is NOT an ancestor of track_branch HEAD (e.g. a feature-branch baseline), the agent falls back to a time-window diff and treats that repo's docs as full re-verify. A null built_from_sha means the repo was just added to tracking — the first refresh full-verifies its docs, then records a real SHA.",
-  "last_verified_utc": "2026-12-07",
+  "last_verified_utc": "2026-12-09",
   "repos": {
     "helm-charts": {
       "remote": "git@github.com:tensorleap/helm-charts.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "dc3cf78822914c739c81a900c79ff9ff97ecf4a2"
+      "built_from_sha": "e0e859b3c422e8660fac5f0e30192cbbb9c18720"
     },
     "engine": {
       "remote": "git@github.com:tensorleap/engine.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "53859b0eba356b995a48d2de9e117ddfae3bd1d6"
+      "built_from_sha": "598970b9a6d7adc671173de29515ba7b57c83e11"
     },
     "node-server": {
       "remote": "git@github.com:tensorleap/node-server.git",
@@ -24,19 +24,19 @@
       "remote": "git@github.com:tensorleap/web-ui.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "d58b7e8cf30371ebb807b0f622de002c367f3cfb"
+      "built_from_sha": "9330a5cf8bb5f7e537ef20a7888f79c05a319f93"
     },
     "leap-cli": {
       "remote": "git@github.com:tensorleap/leap-cli.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "7f808ef89fc509bbce11213c8c2ce2cf04e1f4d5"
+      "built_from_sha": "a73dd25b3d57d0a8336545900df62858d755c16d"
     },
     "code-loader": {
       "remote": "git@github.com:tensorleap/code-loader.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "4b9ed097c655d528d1ca607fac13221fc7241cc0"
+      "built_from_sha": "2cb4abc76528b13794d8f17fa23f79ca1217b6f6"
     }
   }
 }
