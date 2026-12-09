@@ -438,6 +438,19 @@ Encoder contract: `(idx, preprocess: PreprocessResponse) -> np.ndarray` of dtype
 **float32**, except an input flagged `foundation=FoundationInput(...)` that is
 **not** also wired into the model, which may return `uint8` when
 `rgb_range=ImageRange.BYTE`; `channel_dim` must be `-1` or positive.
+**`tensorleap_gt_encoder` (since code-loader 1.0.226, new)** has its own, wider
+dtype rule instead of the float32-only one above: any of
+`GROUND_TRUTH_DTYPES = (float32, uint8, uint16, uint32, int8, int16, int32,
+int64)`, the same dtype for every sample (an empty/no-label return is exempt).
+The probed dtype is recorded on the handler (`keeps_dtype=True`,
+`code-loader/code_loader/contract/datasetclasses.py` `GroundTruthHandler.dtype`)
+and travels through the platform unchanged (not upcast to float32); default
+metrics/visualizers that need float arithmetic cast internally
+(`code-loader/code_loader/default_metrics.py` `_float_ground_truth`,
+`code-loader/code_loader/visualizers/default_visualizers.py`). A ground truth
+set via the older, unvalidated `leap_binder.set_ground_truth` (no
+`@tensorleap_gt_encoder`) still gets cast to float32 as before
+(`code-loader/code_loader/inner_leap_binder/leapbinder.py` `set_ground_truth`).
 `tensorleap_integration_test()` runs the whole binder locally — the cheapest
 pre-push validation a QA engineer can run.
 
