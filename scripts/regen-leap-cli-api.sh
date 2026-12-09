@@ -34,6 +34,7 @@ GENERATOR_IMAGE="node:22-alpine"
 CLIENT_DIR="pkg/tensorleapapi"
 IMAGE_WAIT_SECONDS="${IMAGE_WAIT_SECONDS:-900}"
 IMAGE_POLL_SECONDS=30
+GENERATOR_DOWNLOAD_WAITS="15 30 60 120 240"
 
 tag="${1:-}"
 leap_cli="${2:-}"
@@ -96,6 +97,16 @@ docker run --rm -v "$work:/work" -w /work "$GENERATOR_IMAGE" sh -c "
   apk add --no-cache -q openjdk17-jre-headless bash >/dev/null
   echo '{\"private\": true}' > package.json
   npm install --no-save --no-audit --no-fund --loglevel=error '@openapitools/openapi-generator-cli@${wrapper}'
+  for wait in ${GENERATOR_DOWNLOAD_WAITS} 0; do
+    npx openapi-generator-cli --openapitools openapitools-go.json version >/tmp/generator.log 2>&1 && break
+    if [ \$wait -eq 0 ] || ! grep -q '^Download failed' /tmp/generator.log; then
+      cut -c1-300 /tmp/generator.log >&2
+      echo '❌ cannot download or start the OpenAPI generator (output above) - re-run' >&2
+      exit 1
+    fi
+    echo \"\$(grep -m1 '^Download failed' /tmp/generator.log); retrying in \${wait}s\"
+    sleep \$wait
+  done
   ./scripts/generate-go-client.sh
 "
 [ -f "$work/generated/tensorleapapi/client.go" ] || die "the generator produced no client"
