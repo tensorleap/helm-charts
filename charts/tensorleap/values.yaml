@@ -15,6 +15,7 @@ ingress-nginx:
     config:
       enable-snippets: "true"
       allow-snippet-annotations: "true"
+      use-gzip: "true"
     admissionWebhooks:
       patch:
         image:
