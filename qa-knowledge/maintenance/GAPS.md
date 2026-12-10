@@ -14,6 +14,17 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-10 — manual refresh (engine Python 3.11 + generic-pod scaler flags)
+Reviewed: helm-charts `e0e859b3..d9e39d01` (image-tag/chart version bumps + prior KB PR only); engine `598970b9..5a4b7b99` (Python 3.11 on both arches with 3.8 pickles still loadable; new default-on `SCALER_EVAL_DEVICE_TIME` and `GENERIC_SCALE_UP_STOCK_GUARD` flags in the generic-pod scaler; CI/Dockerfile/cuML/UMAP internals; code-loader pin 1.0.228); code-loader `2cb4abc7..2eef8fe9` (1.0.227 no GT-encoder call for empty false-positive GT; 1.0.228 cached set lookup for sample ids — internal perf/fix, no contract change); node-server, web-ui, leap-cli unchanged.
+Changed:
+- 10-verification-toolbox.md — engine APM caveat reworded: no longer "pending Python 3.10+" (engine is on 3.11) but `ddtrace` still not re-added (`infrastructure/tracing.py`); APM remains disabled.
+- 02-components.md — added a bullet on generic-pod scaling (`WorkerEngineScheduler`, the two new flags).
+- Others (01, 03-09) — no drift found.
+Open gaps:
+- Generic-pod scaler is only summarized in 02; 03/09 don't detail it.
+
+---
+
 ## 2026-12-09 — manual refresh (progress-bar fail-safe + ground-truth dtype)
 Reviewed: helm-charts `dc3cf788..e0e859b3` (routine chart/image-tag version bumps — `charts/tensorleap/Chart.yaml` 1.6.122→1.6.123, engine subchart 1.0.667→1.0.668, web-ui subchart 1.0.666→1.0.667, `images.txt` tag refresh — plus an unrelated OpenAPI-generator download-retry fix in `scripts/regen-leap-cli-api.sh`; no structural chart/values change); engine `53859b0e..598970b9` (jobevents instrumentation: new `EventIdEnum` step names for DS-curation sub-operations and `JobTypeEnum.SYNTHETIC`, a trimmed `domain_gap` step list, new `JobEvents.fail_started()` + `progress_reporter()` helpers wired into `DomainGapJobRunner`, `WorkerSlimLSOps`, `WorkerSyntheticJob`; a new `LS_SESSION_PRIORITY_ORDER` ONNX execution-order feature flag (default on) for CUDA-memory headroom; DS-curation/Optuna-calibration internals); web-ui `d58b7e8c..9330a5cf` (Compare dashlet rename "Prediction Distribution"→"Metadata Distribution", `BarGraphChart`/`topPanelLayout` bar-fit and column-resize changes, new `categoryLabels.ts` label-truncation helper — none touch tracked selectors/test-ids); leap-cli `7f808ef8..a73dd25b` (new `leap mcp config` VS Code/Copilot auto-approve support in `cmd/mcp/{config,vscode_rules}.go` + an `install.sh` hardening pass — CLI dev-tooling setup, out of scope for all KB docs, confirmed by grep); code-loader `4b9ed097..2cb4abc7` (1.0.226: `tensorleap_gt_encoder` may now return an integer dtype — `GROUND_TRUTH_DTYPES`, `GroundTruthHandler.keeps_dtype`/`dtype` — preserved end-to-end instead of upcast to float32, with default metrics/visualizers casting internally as needed; plain `leap_binder.set_ground_truth` keeps the old float32-only behavior); node-server unchanged (`e75ad4ae`, zero new commits on `origin/master`).
 Changed:

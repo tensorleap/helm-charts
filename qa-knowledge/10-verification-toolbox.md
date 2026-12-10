@@ -75,7 +75,8 @@ history and RUM front-end sessions that never appear in kubectl.
 
 > **Tracing caveat:** node-server emits real APM traces (`dd-trace`, header
 > `X-Datadog-Trace-Id`) and web-ui RUM is linked via `allowedTracingUrls`. **Engine
-> APM is currently disabled** (pending a Python 3.10+ upgrade) — engine call-trees
+> APM is currently disabled** (`ddtrace` not yet re-added after the engine's move to
+> Python 3.11; `infrastructure/tracing.py` still notes it) — engine call-trees
 > are in logs as `@span_*` attributes, not native APM spans.
 > No Datadog dashboards/monitors are defined in the repos — discover any via the
 > Datadog MCP, not the codebase.

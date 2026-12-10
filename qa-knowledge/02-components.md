@@ -251,6 +251,13 @@ A Python distributed compute system. All in namespace `tensorleap`.
   not the orchestrator) that scales the streaming-handler Deployment from
   push/pull counters (`ceil(pushed/pulled_per_instance)+3`, capped at 20,
   ramped ≤5 pods per tick; the orchestrator can lower a per-job reclaim cap).
+- The **generic-pod** (engine-generics) count is sized separately by
+  `WorkerEngineScheduler` from the engine's per-sample evaluate time. Two default-on
+  feature flags (`common/feature_flags.py`) shape it: `SCALER_EVAL_DEVICE_TIME`
+  (evaluate time includes a forward run on a device worker, so it no longer
+  over-asks for max pods) and `GENERIC_SCALE_UP_STOCK_GUARD` (`_hold_one_pod_step`:
+  a ±1-pod step is held while the ready-sample queue holds <2 / >4 scale intervals
+  of stock, to stop add/remove flapping each tick).
 - Publishes status (STARTED/FINISHED/FAILED) and messages to node-server over
   **RabbitMQ** (`FEEDBACK_TOPIC`); subscribes to a stop command on
   `SUBSCRIBER_TOPIC`.
