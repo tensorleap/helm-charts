@@ -1,9 +1,9 @@
-public.ecr.aws/tensorleap/engine-generic:master-8e5d2cc0-py310
-public.ecr.aws/tensorleap/engine-generic:master-8e5d2cc0-py311
-public.ecr.aws/tensorleap/engine-generic:master-8e5d2cc0-py312
-public.ecr.aws/tensorleap/engine-generic:master-8e5d2cc0-py38
-public.ecr.aws/tensorleap/engine-generic:master-8e5d2cc0-py39
-public.ecr.aws/tensorleap/engine:master-8e5d2cc0
+public.ecr.aws/tensorleap/engine-generic:code-loader-1-0-228-e4d0b119-py310
+public.ecr.aws/tensorleap/engine-generic:code-loader-1-0-228-e4d0b119-py311
+public.ecr.aws/tensorleap/engine-generic:code-loader-1-0-228-e4d0b119-py312
+public.ecr.aws/tensorleap/engine-generic:code-loader-1-0-228-e4d0b119-py38
+public.ecr.aws/tensorleap/engine-generic:code-loader-1-0-228-e4d0b119-py39
+public.ecr.aws/tensorleap/engine:code-loader-1-0-228-e4d0b119
 public.ecr.aws/tensorleap/mirror/docker.elastic.co/eck/eck-operator:2.8.0
 public.ecr.aws/tensorleap/mirror/docker.io/library/elasticsearch:8.10.1
 public.ecr.aws/tensorleap/mirror/docker.io/library/mongo:6.0.5

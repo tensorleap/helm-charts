@@ -1,4 +1,4 @@
-image_tag: master-8e5d2cc0
+image_tag: code-loader-1-0-228-e4d0b119
 image_name: public.ecr.aws/tensorleap/engine
 redis_image: public.ecr.aws/tensorleap/mirror/docker.io/library/redis:8.6-alpine
 entry_point: generic_processor
