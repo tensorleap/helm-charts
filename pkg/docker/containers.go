@@ -3,7 +3,11 @@ package docker
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	neturl "net/url"
 	"strings"
 
 	"github.com/docker/docker/api/types/container"
@@ -81,6 +85,9 @@ func SetContainerCPUs(ctx context.Context, containerID string, cpus int) error {
 		return err
 	}
 	defer func() { _ = cli.Close() }()
+	if IsPodman() {
+		return setPodmanContainerCPUs(ctx, cli, containerID, cpus)
+	}
 	_, err = cli.ContainerUpdate(ctx, containerID, container.UpdateConfig{
 		Resources: container.Resources{NanoCPUs: int64(cpus) * 1_000_000_000},
 	})
@@ -88,6 +95,47 @@ func SetContainerCPUs(ctx context.Context, containerID string, cpus int) error {
 		return fmt.Errorf("limiting container %s to %d CPUs: %w", containerID, cpus, err)
 	}
 	return nil
+}
+
+// podmanCPUPeriod is the CFS period the CPU quota is counted in (100ms, as Docker uses).
+const podmanCPUPeriod = 100_000
+
+// setPodmanContainerCPUs limits a container through Podman's own update
+// endpoint (podman update): its Docker-compatible API has no container update
+// before Podman 5. Podman 4 applies it to the cgroup without showing it in
+// inspect's NanoCpus.
+func setPodmanContainerCPUs(ctx context.Context, cli Client, containerID string, cpus int) error {
+	body, err := json.Marshal(map[string]any{
+		"cpu": map[string]int64{"quota": int64(cpus) * podmanCPUPeriod, "period": podmanCPUPeriod},
+	})
+	if err != nil {
+		return err
+	}
+	url := podmanAPIBase(cli.DaemonHost()) + "/v4.0.0/libpod/containers/" + neturl.PathEscape(containerID) + "/update"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := cli.HTTPClient().Do(req)
+	if err != nil {
+		return fmt.Errorf("limiting container %s to %d CPUs: %w", containerID, cpus, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf("limiting container %s to %d CPUs: Podman answered %s: %s", containerID, cpus, resp.Status, strings.TrimSpace(string(msg)))
+	}
+	return nil
+}
+
+// podmanAPIBase is the URL prefix for requests through the client's HTTP
+// client: a socket's transport dials the socket whatever the host in the URL.
+func podmanAPIBase(daemonHost string) string {
+	if addr, ok := strings.CutPrefix(daemonHost, "tcp://"); ok {
+		return "http://" + addr
+	}
+	return "http://podman"
 }
 
 // RunContainerOutput runs cmd in a new container from imageName, waits for it,
