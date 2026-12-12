@@ -49,7 +49,7 @@ need no sudo):
 | File | Why |
 |---|---|
 | `/etc/systemd/system/podman.socket.d/tensorleap.conf` | Lets the `tensorleap` group use Podman's socket (`SocketGroup=tensorleap`, `SocketMode=0660`), as the `docker` group does for Docker. Podman's own tmpfiles rule makes `/run/podman` root-only at every boot, so the drop-in also opens that directory to the group (`0750`) when the socket starts. |
-| `/etc/systemd/system/podman.service.d/tensorleap.conf` | Sets `TMPDIR=/var/tmp`: Podman buffers image loads (airgap) in `TMPDIR`, often a small tmpfs. Points the service at the file below with `CONTAINERS_CONF_OVERRIDE`. |
+| `/etc/systemd/system/podman.service.d/tensorleap.conf` | Sets `TMPDIR` to the `tmp` folder of Podman's image store (`graphroot` in `storage.conf`, by default `/var/lib/containers/storage/tmp`): Podman's API buffers a whole image archive in `TMPDIR` on load and save, so it goes on the disk sized for images, not a small `/tmp` or root disk. Points the service at the file below with `CONTAINERS_CONF_OVERRIDE`. |
 | `/etc/containers/tensorleap-api-service.conf` | Used only by the API service: container logs (`k8s-file`, 100 MB cap) and events in files, as Docker does, not journald. Podman 4's journald reader can fail with "unable to open a handle to the library", which ends the log stream k3d reads to see the node start. The `podman` command keeps the host's settings. |
 | `/etc/systemd/system/tensorleap-podman-restart.service` | Starts the cluster's containers after a reboot: Podman has no daemon to do it. A reboot also starts a cluster that `leap server stop` stopped. It applies the CPU limit again, and creates a missing bind-mount source (a dataset under `/tmp`, say) as Docker does: Podman won't start the container without it. |
 | `/etc/containers/registries.conf.d/tensorleap.conf` | Lets Podman push airgap images to the cluster's registry at `127.0.0.1:<registry-port>` over plain HTTP. Written for the default port 5699, and again at an airgap install with another `--registry-port`. Not written when your own `registries.conf` already allows it. |
@@ -73,6 +73,13 @@ keeps it. So the node container carries its limit in a `tensorleap_cpus` label:
 The same airgap file works on both engines. The installer loads its images into
 Podman, imports the cluster's bootstrap images, and pushes the rest into the
 cluster's registry, as on Docker.
+
+Unlike Docker, Podman's API copies a whole image archive to a temporary file
+before it loads or sends it. Loading the airgap file needs about twice its size
+free next to Podman's images, on top of the images themselves. `leap server pack`
+on Podman needs free space for the uncompressed images in the Podman service's
+`TMPDIR` (`/tmp` unless `leap server prepare` or an install set it), besides the
+output file.
 
 ## SELinux
 

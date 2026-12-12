@@ -22,7 +22,7 @@ import (
 const (
 	// podman.socket is root:root 0660 by default: let the tensorleap group use it.
 	PODMAN_SOCKET_DROPIN = "/etc/systemd/system/podman.socket.d/tensorleap.conf"
-	// podman.service buffers image loads in TMPDIR, which is often a small tmpfs.
+	// podman.service buffers image loads and saves in TMPDIR: whole archives, as big as the images.
 	PODMAN_SERVICE_DROPIN = "/etc/systemd/system/podman.service.d/tensorleap.conf"
 	// Podman has no daemon to bring k3d's unless-stopped containers back after a reboot.
 	PODMAN_RESTART_UNIT_NAME = "tensorleap-podman-restart.service"
@@ -43,6 +43,8 @@ const (
 	// applies it again.
 	PODMAN_CPUS_LABEL = "tensorleap_cpus"
 	podmanSocketDir   = "/run/podman"
+	// PODMAN_DEFAULT_GRAPH_ROOT is rootful Podman's image store when storage.conf sets none.
+	PODMAN_DEFAULT_GRAPH_ROOT = "/var/lib/containers/storage"
 )
 
 // hostFile is one root-owned file and the content it must have.
@@ -51,7 +53,7 @@ type hostFile struct {
 	content string
 }
 
-func podmanHostFiles(podmanPath string) []hostFile {
+func podmanHostFiles(podmanPath, tmpDir string) []hostFile {
 	return []hostFile{
 		{PODMAN_SOCKET_DROPIN, "# Written by Tensorleap: lets the " + SHARED_GROUP_NAME + " group use Podman's API.\n" +
 			"[Socket]\nSocketGroup=" + SHARED_GROUP_NAME + "\nSocketMode=0660\n" +
@@ -61,8 +63,10 @@ func podmanHostFiles(podmanPath string) []hostFile {
 		{PODMAN_SERVICE_CONTAINERS_CONF, "# Written by Tensorleap: used only by the Podman API service (podman.service).\n" +
 			"[containers]\nlog_driver = \"k8s-file\"\nlog_size_max = 104857600\n\n" +
 			"[engine]\nevents_logger = \"file\"\n"},
-		{PODMAN_SERVICE_DROPIN, "# Written by Tensorleap: image loads buffer in TMPDIR; keep them off a small /tmp.\n" +
-			"[Service]\nEnvironment=TMPDIR=/var/tmp\n" +
+		{PODMAN_SERVICE_DROPIN, "# Written by Tensorleap: image loads and saves buffer whole archives in TMPDIR;\n" +
+			"# keep them on the disk that holds Podman's images, not a small /tmp or root disk.\n" +
+			"[Service]\nEnvironment=\"TMPDIR=" + tmpDir + "\"\n" +
+			"ExecStartPre=/usr/bin/mkdir -p \"" + tmpDir + "\"\n" +
 			"Environment=CONTAINERS_CONF_OVERRIDE=" + PODMAN_SERVICE_CONTAINERS_CONF + "\n"},
 		{PODMAN_RESTART_UNIT, "# Written by Tensorleap: Podman has no daemon to restart the cluster after a reboot.\n" +
 			"[Unit]\nDescription=Start Tensorleap's Podman containers\n" +
@@ -101,7 +105,7 @@ var (
 )
 
 // PreparePodmanHost sets up a Linux host for Tensorleap on rootful Podman: the
-// tensorleap group may use Podman's socket, image loads buffer in /var/tmp,
+// tensorleap group may use Podman's socket, image loads buffer next to its images,
 // the cluster starts again after a reboot, and Podman may push to the
 // cluster's registry at 127.0.0.1:registryPort. It does nothing without Podman, and
 // runs as root only for files that are missing or stale, so an install after
@@ -120,7 +124,7 @@ func PreparePodmanHost(registryPort uint) error {
 		return err
 	}
 	changed := map[string]bool{}
-	for _, f := range podmanHostFiles(podmanPath) {
+	for _, f := range podmanHostFiles(podmanPath, PodmanTmpDir()) {
 		wrote, err := ensureRootFile(f)
 		if err != nil {
 			return err
@@ -264,4 +268,28 @@ func writeFileAsRoot(path, content string) error {
 		return err
 	}
 	return runAsRoot("install", "-D", "-m", "0644", tmp.Name(), path)
+}
+
+// PodmanTmpDir is where rootful Podman's API service buffers image archives:
+// the tmp directory of its image store, as image_copy_tmp_dir = "storage" uses.
+func PodmanTmpDir() string {
+	return filepath.Join(podmanGraphRoot(), "tmp")
+}
+
+// podmanGraphRoot is rootful Podman's image store, from storage.conf.
+func podmanGraphRoot() string {
+	for _, path := range []string{"/etc/containers/storage.conf", "/usr/share/containers/storage.conf"} {
+		var conf struct {
+			Storage struct {
+				Graphroot string `toml:"graphroot"`
+			} `toml:"storage"`
+		}
+		if _, err := toml.DecodeFile(filepath.Join(hostRoot, path), &conf); err != nil {
+			continue
+		}
+		if root := conf.Storage.Graphroot; root != "" && filepath.IsAbs(root) {
+			return filepath.Clean(root)
+		}
+	}
+	return PODMAN_DEFAULT_GRAPH_ROOT
 }

@@ -82,7 +82,8 @@ func TestPreparePodmanHost(t *testing.T) {
 			t.Errorf("API service containers.conf: %+v, %v", conf, err)
 		}
 		service, err := os.ReadFile(filepath.Join(root, PODMAN_SERVICE_DROPIN))
-		if err != nil || !strings.Contains(string(service), "Environment=CONTAINERS_CONF_OVERRIDE="+PODMAN_SERVICE_CONTAINERS_CONF) {
+		if err != nil || !strings.Contains(string(service), "Environment=CONTAINERS_CONF_OVERRIDE="+PODMAN_SERVICE_CONTAINERS_CONF) ||
+			!strings.Contains(string(service), `Environment="TMPDIR=/var/lib/containers/storage/tmp"`) {
 			t.Errorf("service drop-in = %q, %v", service, err)
 		}
 		for _, want := range [][]string{{"daemon-reload"}, {"enable", "--now", "podman.socket"}, {"restart", "podman.socket"}, {"try-restart", "podman.service"}, {"enable", PODMAN_RESTART_UNIT_NAME}} {
@@ -147,5 +148,38 @@ func TestEnsurePodmanInsecureRegistry(t *testing.T) {
 	}
 	if !slices.ContainsFunc(*calls, func(c []string) bool { return slices.Equal(c, []string{"try-restart", "podman.service"}) }) {
 		t.Errorf("Podman was not restarted to read the new setting; ran %v", *calls)
+	}
+}
+
+func TestPodmanTmpDir(t *testing.T) {
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{name: "no storage.conf", want: "/var/lib/containers/storage/tmp"},
+		{name: "the admin's graphroot", files: map[string]string{
+			"/etc/containers/storage.conf":       "[storage]\ndriver = \"overlay\"\ngraphroot = \"/mnt/containers\"\n",
+			"/usr/share/containers/storage.conf": "[storage]\ngraphroot = \"/var/lib/containers/storage\"\n"}, want: "/mnt/containers/tmp"},
+		{name: "the distribution's graphroot", files: map[string]string{
+			"/usr/share/containers/storage.conf": "[storage]\ngraphroot = \"/data/containers/\"\n"}, want: "/data/containers/tmp"},
+		{name: "unreadable storage.conf", files: map[string]string{"/etc/containers/storage.conf": "not toml ["}, want: "/var/lib/containers/storage/tmp"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root, _ := stubPodmanHost(t, true)
+			for path, content := range c.files {
+				full := filepath.Join(root, path)
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := PodmanTmpDir(); got != c.want {
+				t.Errorf("PodmanTmpDir() = %q, want %q", got, c.want)
+			}
+		})
 	}
 }

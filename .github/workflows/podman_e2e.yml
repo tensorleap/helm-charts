@@ -177,9 +177,6 @@ jobs:
         run: |
           sudo mkdir -p /etc/containers /mnt/containers
           printf '[storage]\ndriver = "overlay"\ngraphroot = "/mnt/containers"\nrunroot = "/run/containers/storage"\n' | sudo tee /etc/containers/storage.conf
-          # Podman's API service copies and unpacks an image load in /var/tmp (its TMPDIR):
-          # the airgap file is ~18 GB, more than the runner's root disk has free
-          sudo mkdir -p /mnt/var-tmp && sudo chmod 1777 /mnt/var-tmp && sudo mount --bind /mnt/var-tmp /var/tmp
           scripts/use-podman-only.sh
 
       - name: Pack the airgap file on Podman
@@ -199,6 +196,8 @@ jobs:
           scripts/e2e-wait-pods.sh "$TL"
           grep "^containerRuntime: podman$" /mnt/tensorleap/manifests/params.yaml
           grep -rq "127.0.0.1:5699" /etc/containers/registries.conf.d/
+          # the load buffered on the big disk, next to Podman's images
+          grep -q '"TMPDIR=/mnt/containers/tmp"' /etc/systemd/system/podman.service.d/tensorleap.conf
           curl -fsS -o /dev/null --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:4589/
           echo "✅ airgap install on Podman"
 
