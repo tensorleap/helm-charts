@@ -1,0 +1,78 @@
+# Installing Tensorleap with Podman
+
+`leap server install` runs Tensorleap in a single-node k3s cluster that
+[k3d](https://k3d.io) creates in containers. Those containers can run on Docker
+or on Podman. Both are driven through the Docker API, which Podman serves
+natively: the host needs no `docker` command and no `podman-docker` package.
+
+## Which engine is used
+
+The installer picks the engine once, at install, and saves it in the data dir's
+`manifests/params.yaml` (`containerRuntime`, `containerHost`). Every later
+command (`upgrade`, `reinstall`, `run`, `stop`, `uninstall`, `tools k3d`) uses
+the saved engine. It never moves an install to another engine on its own.
+
+For a new install, the order is:
+
+1. `--container-runtime docker|podman`, when given;
+2. `$DOCKER_HOST`, when set;
+3. Docker, when it is running;
+4. rootful Podman at `/run/podman/podman.sock`.
+
+So a machine with both keeps using Docker unless you pass
+`--container-runtime podman`. An install made before Podman support has no
+saved engine and stays on Docker.
+
+To move an install to the other engine, uninstall it first: `install
+--container-runtime` refuses while a cluster still runs on the saved engine.
+
+## Requirements
+
+- Linux (Podman is not supported on macOS; use Docker Desktop there).
+- Podman 4 or later, running as root, with its API socket:
+  `sudo systemctl enable --now podman.socket`.
+- The same CPU, memory and disk as with Docker. The installer measures them
+  through Podman.
+
+Not supported yet, pending feasibility tests:
+
+- **GPUs on Podman.** A Podman install is a CPU install: `--gpus` and
+  `--gpu-devices` are refused. Install with Docker for GPUs.
+- **Rootless Podman.** The installer refuses a rootless Podman socket.
+
+## What the installer sets up on the host
+
+Docker does these things by itself; on Podman the installer writes them once,
+as root (`sudo leap server prepare` does it ahead of time, so later installs
+need no sudo):
+
+| File | Why |
+|---|---|
+| `/etc/systemd/system/podman.socket.d/tensorleap.conf` | Lets the `tensorleap` group use Podman's socket (`SocketGroup=tensorleap`, `SocketMode=0660`), as the `docker` group does for Docker. |
+| `/etc/systemd/system/podman.service.d/tensorleap.conf` | Sets `TMPDIR=/var/tmp`: Podman buffers image loads (airgap) in `TMPDIR`, often a small tmpfs. |
+| `/etc/systemd/system/tensorleap-podman-restart.service` | Starts the cluster's containers after a reboot: Podman has no daemon to do it. A reboot also starts a cluster that `leap server stop` stopped. |
+| `/etc/containers/registries.conf.d/tensorleap.conf` | Lets Podman push airgap images to the cluster's registry at `127.0.0.1:<registry-port>` over plain HTTP. Written for the default port 5699, and again at an airgap install with another `--registry-port`. Not written when your own `registries.conf` already allows it. |
+
+The installer adds local users to the `tensorleap` group, as it does for the
+data dir (see [MULTI-USER.md](../MULTI-USER.md)).
+
+## Airgap
+
+The same airgap file works on both engines. The installer loads its images into
+Podman, imports the cluster's bootstrap images, and pushes the rest into the
+cluster's registry, as on Docker.
+
+## SELinux
+
+k3d runs its containers privileged, so Podman turns off SELinux separation for
+them, and the installer relabels nothing on the host.
+
+## Troubleshooting
+
+| Message | Fix |
+|---|---|
+| `Podman's socket seems to be not running` | `sudo systemctl enable --now podman.socket` |
+| `Podman's socket is not usable by this user` | `sudo leap server prepare`, then sign out and back in. |
+| `rootless Podman is not supported yet` | Run Podman as root: `sudo systemctl enable --now podman.socket`. |
+| `Tensorleap was installed with Podman, but Docker answers at …` | `$DOCKER_HOST` points at another engine; unset it. |
+| `the Docker socket is served by Podman (podman-docker?)` | You passed `--container-runtime docker` but `podman-docker` answers Docker's socket. Install Docker, or use `--container-runtime podman`. |

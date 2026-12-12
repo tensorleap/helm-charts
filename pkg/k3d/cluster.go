@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -38,6 +37,9 @@ const INSTALLATION_STORAGE_REQUIRED_GB = ESTIMATED_INSTALLATION_SIZE_GB + STORAG
 const ZotInternalPort = 5000
 
 func GetCluster(ctx context.Context) (*Cluster, error) {
+	if err := docker.EnsureEngine(ctx); err != nil {
+		return nil, err
+	}
 	clusters, err := k3dCluster.ClusterList(ctx, runtimes.SelectedRuntime)
 	if err != nil {
 		return nil, err
@@ -70,6 +72,9 @@ func RemoveImageCachingVolume(ctx context.Context) error {
 
 func CreateCluster(ctx context.Context, manifest *manifest.InstallationManifest, params *CreateK3sClusterParams, localContainerdDir string) (cluster *Cluster, err error) {
 	log.SendCloudReport("info", "Creating cluster", "Running", &map[string]interface{}{"params": params})
+	if err := docker.EnsureEngine(ctx); err != nil {
+		return nil, err
+	}
 	clusterConfig := createClusterConfig(ctx, manifest, params, localContainerdDir)
 
 	if params.ImageCachingMethod == ImageCachingDockerVolume {
@@ -124,7 +129,7 @@ func CreateCluster(ctx context.Context, manifest *manifest.InstallationManifest,
 
 	if params.CpuLimit != "" {
 		cpuLimit := getCPUsLimit(params.CpuLimit)
-		if err := applyCpuLimit(strconv.Itoa(cpuLimit)); err != nil {
+		if err := applyCpuLimit(ctx, cpuLimit); err != nil {
 			log.Fatalf("Failed to apply CPU limit: %v", err)
 		}
 
@@ -135,44 +140,21 @@ func CreateCluster(ctx context.Context, manifest *manifest.InstallationManifest,
 	return
 }
 
-func applyCpuLimit(cpuLimit string) error {
-	containers, err := getK3dContainers()
+func applyCpuLimit(ctx context.Context, cpuLimit int) error {
+	containers, err := docker.ListContainerIDs(ctx, "k3d-"+CLUSTER_NAME)
 	if err != nil {
 		return fmt.Errorf("failed to get k3d containers: %w", err)
 	}
 
 	log.Infof("K3DContainers to update cpu limit: %v\n", containers)
 	for _, container := range containers {
-		if err := updateContainerCPU(container, cpuLimit); err != nil {
+		if err := docker.SetContainerCPUs(ctx, container, cpuLimit); err != nil {
 			log.Printf("Failed to update CPU limit for container %s: %v", container, err)
 		} else {
-			fmt.Printf("CPU limit applied to container %s\n", container)
+			log.Printf("CPU limit applied to container %s\n", container)
 		}
 	}
 
-	return nil
-}
-
-func getK3dContainers() ([]string, error) {
-	cmd := exec.Command("docker", "ps", "--filter", "name=k3d-tensorleap", "--format", "{{.ID}}")
-	output, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("failed to list k3d containers: %w", err)
-	}
-
-	containers := strings.Split(strings.TrimSpace(string(output)), "\n")
-	if len(containers) == 1 && containers[0] == "" {
-		return nil, nil
-	}
-
-	return containers, nil
-}
-
-func updateContainerCPU(containerID, cpuLimit string) error {
-	cmd := exec.Command("docker", "update", "--cpus", cpuLimit, containerID)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to update container %s: %w", containerID, err)
-	}
 	return nil
 }
 
@@ -198,6 +180,9 @@ func writeSharedKubeConfig(ctx context.Context, cluster *Cluster) error {
 // wiring is install-only, whereas this file write is also used to self-heal a
 // missing shared kubeconfig at kubectl time (see ResolveSharedKubeConfig).
 func writeSharedKubeConfigFile(ctx context.Context, cluster *Cluster) (string, error) {
+	if err := docker.EnsureEngine(ctx); err != nil {
+		return "", err
+	}
 	sharedPath := local.GetKubeConfigPath()
 	kubeConfig, err := k3dCluster.KubeconfigGet(ctx, runtimes.SelectedRuntime, cluster)
 	if err != nil {
@@ -254,6 +239,9 @@ func ResolveSharedKubeConfig(ctx context.Context) (string, error) {
 func CreateTmpClusterKubeConfig(ctx context.Context, cluster *Cluster) (string, func(), error) {
 	if cluster == nil {
 		return "", nil, fmt.Errorf("cluster is nil, cannot get kubeconfig")
+	}
+	if err := docker.EnsureEngine(ctx); err != nil {
+		return "", nil, err
 	}
 	kubeConfig, err := k3dCluster.KubeconfigGet(ctx, runtimes.SelectedRuntime, cluster)
 
@@ -541,7 +529,7 @@ func createClusterConfig(ctx context.Context, manifest *manifest.InstallationMan
 			EnvVar:      fmt.Sprintf("NVIDIA_VISIBLE_DEVICES=%s", nvidiaVisibleDevices),
 			NodeFilters: []string{"server:*"},
 		})
-		log.Infof("Docker GPU request: %s, NVIDIA_VISIBLE_DEVICES: %s", simpleK3dConfig.Options.Runtime.GPURequest, nvidiaVisibleDevices)
+		log.Infof("GPU request: %s, NVIDIA_VISIBLE_DEVICES: %s", simpleK3dConfig.Options.Runtime.GPURequest, nvidiaVisibleDevices)
 	}
 
 	if params.TLSPort != nil {
@@ -607,6 +595,9 @@ func UninstallCluster(ctx context.Context) error {
 
 func DeleteCluster(ctx context.Context, cluster *Cluster) (err error) {
 	log.Infof("Deleting cluster '%s'", CLUSTER_NAME)
+	if err := docker.EnsureEngine(ctx); err != nil {
+		return err
+	}
 	opt := k3d.ClusterDeleteOpts{
 		SkipRegistryCheck: true,
 	}
@@ -630,6 +621,9 @@ func ImportImagesIntoCluster(ctx context.Context, cluster *Cluster, images []str
 		return nil
 	}
 	log.Infof("Importing %d images into cluster containerd...", len(images))
+	if err := docker.EnsureEngine(ctx); err != nil {
+		return err
+	}
 	importErr := k3dCluster.ImageImportIntoClusterMulti(ctx, runtimes.SelectedRuntime, images, cluster, k3d.ImageImportOpts{})
 	if importErr == nil {
 		return nil
@@ -646,7 +640,7 @@ func ImportImagesIntoCluster(ctx context.Context, cluster *Cluster, images []str
 		return importErr
 	}
 	log.Warnf("k3d image import reported an error; verifying actual image presence in containerd before failing: %v", importErr)
-	missing, verifyErr := findMissingImagesInContainerd(cluster.Name, images)
+	missing, verifyErr := findMissingImagesInContainerd(ctx, cluster.Name, images)
 	if verifyErr != nil {
 		// Verification itself failed; don't mask the original problem.
 		return importErr
@@ -660,14 +654,13 @@ func ImportImagesIntoCluster(ctx context.Context, cluster *Cluster, images []str
 
 // findMissingImagesInContainerd lists images in the cluster's server-0 node containerd
 // store and returns which of the requested images are NOT actually present there.
-func findMissingImagesInContainerd(clusterName string, images []string) ([]string, error) {
+func findMissingImagesInContainerd(ctx context.Context, clusterName string, images []string) ([]string, error) {
 	serverContainer := fmt.Sprintf("k3d-%s-server-0", clusterName)
-	cmd := exec.Command("docker", "exec", serverContainer, "ctr", "-n", "k8s.io", "images", "ls")
-	out, err := cmd.CombinedOutput()
+	out, err := docker.ExecInContainer(ctx, serverContainer, []string{"ctr", "-n", "k8s.io", "images", "ls"})
 	if err != nil {
-		return nil, fmt.Errorf("failed to list containerd images for verification: %w (output: %s)", err, string(out))
+		return nil, fmt.Errorf("failed to list containerd images for verification: %w (output: %s)", err, out)
 	}
-	return filterMissingImages(string(out), images), nil
+	return filterMissingImages(out, images), nil
 }
 
 // filterMissingImages returns the subset of images not present in a `ctr images ls`

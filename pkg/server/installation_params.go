@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/AlecAivazis/survey/v2"
+	"github.com/tensorleap/helm-charts/pkg/docker"
 	"github.com/tensorleap/helm-charts/pkg/helm"
 	"github.com/tensorleap/helm-charts/pkg/k3d"
 	"github.com/tensorleap/helm-charts/pkg/local"
@@ -46,6 +47,9 @@ type InstallationParams struct {
 	DisabledAuth                bool                   `json:"disabledAuth,omitempty"`
 	IsAirgap                    bool                   `json:"isAirgap,omitempty"`
 	ImageCachingMethod          k3d.ImageCachingMethod `json:"imageCachingMethod,omitempty"`
+	// The container engine (Docker or Podman) the install runs on; every later
+	// command uses it. Missing in installs made before Podman support: Docker.
+	docker.Choice `json:",inline" yaml:",inline"`
 	TLSParams
 }
 
@@ -383,6 +387,10 @@ func AskInstallationParams(isAirgap bool) (*InstallationParams, error) {
 func InitUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *InstallationParams) error {
 	isCurrentGpuSettingsUnset := *gpus == 0 && *gpuDevices == ""
 
+	if docker.IsPodman() && os.Getenv(EXPERIMENTAL_PODMAN_GPU_ENV) != "true" {
+		return initPodmanCpuOnly(gpus, gpuDevices, useCpu, isCurrentGpuSettingsUnset)
+	}
+
 	if useCpu {
 		if !isCurrentGpuSettingsUnset {
 			return fmt.Errorf("--cpu cannot be combined with --gpus or --gpu-devices")
@@ -442,6 +450,28 @@ func InitUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *Ins
 	}
 
 	return askForGpuSelection(availableDevices, gpus, gpuDevices)
+}
+
+// EXPERIMENTAL_PODMAN_GPU_ENV lets the M0 feasibility test try GPUs on Podman,
+// which is not supported yet.
+const EXPERIMENTAL_PODMAN_GPU_ENV = "TL_EXPERIMENTAL_PODMAN_GPU"
+
+var ErrPodmanGpu = errors.New("GPU on Podman is not supported yet")
+
+// initPodmanCpuOnly installs for CPU on Podman: explicit GPU flags are refused,
+// and no GPU question is asked.
+func initPodmanCpuOnly(gpus *uint, gpuDevices *string, useCpu, isCurrentGpuSettingsUnset bool) error {
+	if useCpu && !isCurrentGpuSettingsUnset {
+		return fmt.Errorf("--cpu cannot be combined with --gpus or --gpu-devices")
+	}
+	if !isCurrentGpuSettingsUnset {
+		return fmt.Errorf("%w: use --cpu, or install with Docker for GPU", ErrPodmanGpu)
+	}
+	if !useCpu {
+		log.Info("GPU on Podman is not supported yet; installing for CPU")
+	}
+	*gpus, *gpuDevices = 0, ""
+	return nil
 }
 
 // initExplicitGpuSettings checks the --gpus / --gpu-devices the user passed
@@ -526,7 +556,18 @@ func calcGpusUsed(gpus uint, gpuDevices string) string {
 }
 
 var checkNvidiaGPU = local.CheckNvidiaGPU
-var checkDockerNvidia2Driver = local.CheckDockerNvidia2Driver
+
+// checkDockerNvidia2Driver says whether the engine lists an NVIDIA runtime; it
+// only warns, so a slow answer must not hold up the install.
+var checkDockerNvidia2Driver = func() (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), docker.PREFLIGHT_PING_TIMEOUT)
+	defer cancel()
+	hasNvidia, err := docker.HasNvidiaRuntime(ctx)
+	if err == nil && !hasNvidia {
+		log.Warn("Missing the NVIDIA container runtime. Install nvidia-container-toolkit to enable GPU support.")
+	}
+	return hasNvidia, err
+}
 
 // The count follows the device list the NVIDIA plugin is given, so it always
 // matches what the cluster can actually schedule.

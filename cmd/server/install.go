@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -13,7 +14,7 @@ import (
 	"github.com/tensorleap/helm-charts/pkg/server/manifest"
 )
 
-const InstallCmdDescription = "Installs tensorleap on the local machine, running in a docker container"
+const InstallCmdDescription = "Installs tensorleap on the local machine, running in a Docker or Podman container"
 
 type InstallFlags struct {
 	server.InstallationSourceFlags `json:",inline"`
@@ -56,9 +57,11 @@ func RunInstallCmd(cmd *cobra.Command, flags *InstallFlags) (*server.Installatio
 	flags.BeforeRun(cmd)
 	ctx := cmd.Context()
 	log.SetCommandName("install")
-	// before any question (data volumes, GPUs, reinstall consent), so a user without a working Docker
-	// learns it first; advisory only, the install goes on
-	warnIfDockerNotReady(ctx)
+	// before any question (data volumes, GPUs, reinstall consent), so a user without a working
+	// container engine learns it first; an engine that doesn't answer is advice, the install goes on
+	if err := checkContainerEngine(ctx, flags.ContainerRuntime); err != nil {
+		return nil, err
+	}
 	if err := server.CheckDatasetVolumesAccess(flags.DatasetVolumes); err != nil {
 		return nil, err
 	}
@@ -98,7 +101,7 @@ func RunInstallCmd(cmd *cobra.Command, flags *InstallFlags) (*server.Installatio
 		return nil, err
 	}
 
-	mnf, isAirgap, infraChart, serverChart, err := server.InitInstallationProcess(&flags.InstallationSourceFlags, previousMnf, false)
+	mnf, isAirgap, infraChart, serverChart, err := server.InitInstallationProcess(ctx, &flags.InstallationSourceFlags, previousMnf, false)
 	if err != nil {
 		return nil, err
 	}
@@ -109,9 +112,9 @@ func RunInstallCmd(cmd *cobra.Command, flags *InstallFlags) (*server.Installatio
 
 	log.SendCloudReport("info", "Starting install", "Starting", &map[string]interface{}{"manifest": mnf})
 
-	err = k3d.CheckDockerRequirements(mnf.Images.CheckDockerRequirement, isAirgap)
+	err = k3d.CheckEngineRequirements(ctx, mnf.Images.CheckDockerRequirement, isAirgap)
 	if err != nil {
-		log.SendCloudReport("error", "Docker requirements not met", "Failed",
+		log.SendCloudReport("error", "Container engine requirements not met", "Failed",
 			&map[string]interface{}{"error": err.Error()})
 		return nil, err
 	}
@@ -144,8 +147,37 @@ func RunInstallCmd(cmd *cobra.Command, flags *InstallFlags) (*server.Installatio
 	return result, nil
 }
 
-// warnIfDockerNotReady is docker.WarnIfNotReady; tests replace it to see when it runs
-var warnIfDockerNotReady = func(ctx context.Context) { docker.WarnIfNotReady(ctx) }
+// checkContainerEngine picks the container engine (Docker or Podman) before
+// anything else. An engine that doesn't answer is only a warning: later engine
+// steps fail with the same message. Tests replace it to see when it runs.
+var checkContainerEngine = func(ctx context.Context, requested string) error {
+	if err := engineAdvice(server.SelectContainerEngine(ctx, requested)); err != nil {
+		return err
+	}
+	return server.PrepareEngineHost()
+}
+
+// checkInstalledContainerEngine makes upgrade use the install's engine.
+var checkInstalledContainerEngine = func(ctx context.Context) error {
+	if err := engineAdvice(server.CheckContainerEngine(ctx)); err != nil {
+		return err
+	}
+	return server.PrepareEngineHost()
+}
+
+// engineAdvice prints a *docker.NotReadyError as a warning and drops it; any
+// other error stops the command.
+func engineAdvice(err error) error {
+	var notReady *docker.NotReadyError
+	if !errors.As(err, &notReady) {
+		return err
+	}
+	if os.Getenv("DISABLE_DOCKER_CHECKS") != "true" {
+		log.Warn(err.Error())
+		log.SendCloudReport("warning", "Container engine check: "+err.Error(), "Running", nil)
+	}
+	return nil
+}
 
 func (flags *InstallFlags) SetFlags(cmd *cobra.Command) {
 	flags.InstallFlags.SetFlags(cmd)

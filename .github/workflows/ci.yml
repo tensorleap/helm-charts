@@ -7,12 +7,22 @@ on:
 
 jobs:
   install-server-local-build:
-    name: Install Tensorleap Server from local build
+    name: Install Tensorleap Server from local build (${{ matrix.container_runtime }})
     runs-on: ubuntu-16-cores
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        container_runtime: [docker, podman]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # A host with Podman and no Docker: the installer must find Podman itself
+      - name: Use Podman only
+        if: ${{ matrix.container_runtime == 'podman' }}
+        run: scripts/use-podman-only.sh
+        shell: bash
 
       - name: Set up Go
         uses: actions/setup-go@v4
@@ -43,4 +53,14 @@ jobs:
             exit 1
           fi
           echo "✅ Installation completed successfully"
+        shell: bash
+
+      - name: Check the install recorded its engine
+        run: |
+          set -e
+          PARAMS=/var/lib/tensorleap/standalone/manifests/params.yaml
+          grep -q "^containerRuntime: ${{ matrix.container_runtime }}" "$PARAMS"
+          # a later command finds the cluster on the saved engine by itself
+          go run . tools k3d cluster list | grep -q tensorleap
+          echo "✅ The install runs on ${{ matrix.container_runtime }}, and later commands find it"
         shell: bash

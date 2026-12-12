@@ -83,11 +83,14 @@ kubectl get nodes
 The kubeconfig is readable by group members only. A user who is not in the
 group gets `permission denied` from `kubectl` until they are added.
 
-## Docker
+## Docker or Podman
 
-The CLI talks to Docker directly, so each user also needs Docker access:
-membership of the `docker` group (`sudo usermod -aG docker <user>`), or running
-the CLI with `sudo`. Root needs neither group.
+The CLI talks to the container engine directly, so each user also needs access
+to it. On Docker: membership of the `docker` group
+(`sudo usermod -aG docker <user>`), or running the CLI with `sudo`. On Podman,
+the installer gives the `tensorleap` group Podman's socket, so group members
+need nothing more (see [docs/PODMAN.md](docs/PODMAN.md)). Root needs neither
+group.
 
 ## Moving the data dir
 

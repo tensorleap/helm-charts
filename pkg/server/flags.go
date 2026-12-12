@@ -84,6 +84,7 @@ type InstallFlags struct {
 	DisableAuth             *bool    `json:"disableAuth,omitempty"`
 	ClearInstallationImages *bool    `json:"removeInstallationImages,omitempty"`
 	ImageCachingMethod      string   `json:"imageCachingMethod,omitempty"`
+	ContainerRuntime        string   `json:"containerRuntime,omitempty"`
 	TLSFlags
 }
 
@@ -102,10 +103,11 @@ func (flags *InstallFlags) SetFlags(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&flags.PythonPackagesDir, "python-packages-dir", "", "Folder of wheel files (.whl) on this server. Use it alone when the server has no internet and no pip server, or with a pip server URL to add internal packages.")
 	cmd.Flags().StringVarP(&flags.DataDir, "data-dir", "d", "", "Directory to store tensorleap data, by default using /var/lib/tensorleap/standalone or previous data directory")
 	cmd.Flags().StringVar(&flags.CpuLimit, "cpu-limit", "", "Limit the CPU resources for the k3d cluster (e.g. 2 for 2 cores)")
-	cmd.Flags().UintVar(&flags.ClusterMemoryGb, "cluster-memory-gb", 0, "Total RAM (GiB) the orchestrator may schedule engine jobs against; 0 auto-detects from Docker")
+	cmd.Flags().UintVar(&flags.ClusterMemoryGb, "cluster-memory-gb", 0, "Total RAM (GiB) the orchestrator may schedule engine jobs against; 0 auto-detects from the container engine (Docker or Podman)")
 	setNilBoolFlag(cmd, &flags.DisableAuth, "disable-auth", "Disable authentication for the tensorleap server")
 	setNilBoolFlag(cmd, &flags.ClearInstallationImages, "clear-images", "Clear installation images after installation")
-	cmd.Flags().StringVar(&flags.ImageCachingMethod, "image-caching", "", "Image caching method: docker-volume (Docker volume to containerd), local-volume (volume from local computer to containerd), or registry (caching by registry). Default is detected based on environment: Linux uses local-volume, macOS uses docker-volume, airgap uses registry")
+	cmd.Flags().StringVar(&flags.ContainerRuntime, "container-runtime", "", "Container engine to run on: docker or podman. Default: the existing install's engine, else $DOCKER_HOST, else Docker when it runs, else Podman")
+	cmd.Flags().StringVar(&flags.ImageCachingMethod, "image-caching", "", "Image caching method: docker-volume (container engine volume to containerd), local-volume (volume from local computer to containerd), or registry (caching by registry). Default is detected based on environment: Linux uses local-volume, macOS uses docker-volume, airgap uses registry")
 
 	deprecatedFlag_datasetDir(cmd)
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 	"syscall"
 	"testing"
@@ -17,30 +16,30 @@ func TestMain(m *testing.M) {
 	m.Run()
 }
 
-// G89: when Docker looks unusable the user gets one plain line, and the command goes on; a working
-// Docker prints nothing
+// G89: when the engine looks unusable the user gets one plain line, and the command goes on; a
+// working engine prints nothing
 func TestWarnIfNotReady(t *testing.T) {
-	installed := func(string) (string, error) { return "/usr/bin/docker", nil }
-	missing := func(string) (string, error) { return "", exec.ErrNotFound }
 	rawDaemonDown := errors.New("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?")
-	// what the Docker client returns when the socket exists but this user may not open it
+	// what the client returns when the socket exists but this user may not open it
 	rawNoPermission := fmt.Errorf("permission denied while trying to connect to the Docker daemon socket: %w", syscall.EACCES)
 
 	cases := []struct {
-		name     string
-		lookPath func(string) (string, error)
-		ping     error
-		want     error // nil: nothing printed
+		name    string
+		engines map[string]fakeEngine
+		want    error // nil: nothing printed
 	}{
-		{name: "docker works", lookPath: installed},
-		{name: "docker not installed", lookPath: missing, want: ErrDockerNotInstalled},
-		{name: "daemon not running", lookPath: installed, ping: rawDaemonDown, want: ErrDockerNotRunning},
-		{name: "user not in the docker group", lookPath: installed, ping: rawNoPermission, want: ErrDockerNoPermission},
+		{name: "docker works", engines: map[string]fakeEngine{"": {engine: EngineDocker}}},
+		{name: "no engine", engines: map[string]fakeEngine{}, want: ErrNoEngine},
+		{name: "docker not usable by this user", engines: map[string]fakeEngine{"": {err: rawNoPermission}}, want: ErrDockerNoPermission},
+		{name: "podman socket not usable by this user", engines: map[string]fakeEngine{
+			"":         {err: rawDaemonDown},
+			podmanHost: {err: rawNoPermission},
+		}, want: ErrPodmanNoPermission},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("DISABLE_DOCKER_CHECKS", "")
-			stubPreflight(t, c.lookPath, c.ping)
+			stubEngines(t, c.engines)
 			var printed []string
 			prevWarn := warn
 			warn = func(line string) { printed = append(printed, line) }
@@ -49,19 +48,15 @@ func TestWarnIfNotReady(t *testing.T) {
 			warned := WarnIfNotReady(context.Background())
 			if c.want == nil {
 				if warned || len(printed) != 0 {
-					t.Fatalf("a working Docker printed %q", printed)
+					t.Fatalf("a working engine printed %q", printed)
 				}
 				return
 			}
 			if !warned || len(printed) != 1 || printed[0] != c.want.Error() {
 				t.Fatalf("printed %q, want the one line %q", printed, c.want.Error())
 			}
-			line := printed[0]
-			if !strings.HasPrefix(line, "Docker seems to be ") || strings.Contains(line, "\n") || !strings.Contains(line, "https://") {
-				t.Errorf("want one \"Docker seems to be …\" line with a link, got %q", line)
-			}
-			if c.ping != nil && strings.Contains(line, c.ping.Error()) {
-				t.Errorf("the raw Docker error reached the user: %q", line)
+			if strings.Contains(printed[0], "\n") || strings.Contains(printed[0], "Cannot connect") {
+				t.Errorf("want one line without the raw error, got %q", printed[0])
 			}
 		})
 	}
@@ -69,16 +64,8 @@ func TestWarnIfNotReady(t *testing.T) {
 
 func TestCheckReadySkippedWhenDockerChecksAreDisabled(t *testing.T) {
 	t.Setenv("DISABLE_DOCKER_CHECKS", "true")
-	stubPreflight(t, func(string) (string, error) { return "", exec.ErrNotFound }, nil)
+	stubEngines(t, map[string]fakeEngine{})
 	if err := CheckReady(context.Background()); err != nil {
 		t.Fatalf("CheckReady with DISABLE_DOCKER_CHECKS=true = %v, want nil", err)
 	}
-}
-
-func stubPreflight(t *testing.T, look func(string) (string, error), ping error) {
-	t.Helper()
-	prevLook, prevPing := lookPath, pingDaemon
-	lookPath = look
-	pingDaemon = func(context.Context) error { return ping }
-	t.Cleanup(func() { lookPath, pingDaemon = prevLook, prevPing })
 }

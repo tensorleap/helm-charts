@@ -96,6 +96,11 @@ func airgapBootstrap(ctx context.Context, mnf *manifest.InstallationManifest, in
 	imagesToCache := CalcWhichImagesToCache(mnf, installationParams.IsUseGpu(), true)
 	if len(imagesToCache) > 0 {
 		log.Infof("Pushing %d images into Zot registry...", len(imagesToCache))
+		if docker.IsPodman() {
+			if err := local.EnsurePodmanInsecureRegistry(installationParams.RegistryPort); err != nil {
+				return err
+			}
+		}
 		if err := k3d.CacheImagesInParallel(ctx, imagesToCache, regPortStr, true, ""); err != nil {
 			return fmt.Errorf("failed to push images into Zot: %w", err)
 		}
@@ -191,7 +196,7 @@ func detectClusterMemory(ctx context.Context, clusterMemoryGb uint) (memoryBytes
 		return
 	}
 	memorySource = "auto"
-	dockerClient, err := docker.NewClient()
+	dockerClient, err := docker.NewClient(ctx)
 	if err == nil {
 		info, infoErr := dockerClient.Info(ctx)
 		if infoErr == nil {

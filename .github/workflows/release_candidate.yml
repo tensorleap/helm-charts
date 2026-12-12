@@ -255,3 +255,14 @@ jobs:
       tag: ${{ inputs.custom_tag_prefix && format('{0}-{1}', inputs.custom_tag_prefix, needs.release.outputs.version) || needs.release.outputs.version }}
       cli_tag: ${{ needs.release-cli.result == 'success' && needs.release-cli.outputs.cli_tag || '' }}
       cli_artifact: ${{ needs.release-cli.result != 'success' && needs.cli-dry-run.outputs.cli_artifact || '' }}
+
+  # The same install on a host with Podman and no Docker.
+  install-server-podman:
+    needs: [release, cli-dry-run, release-cli]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    uses: ./.github/workflows/_install_server.yml
+    with:
+      tag: ${{ inputs.custom_tag_prefix && format('{0}-{1}', inputs.custom_tag_prefix, needs.release.outputs.version) || needs.release.outputs.version }}
+      cli_tag: ${{ needs.release-cli.result == 'success' && needs.release-cli.outputs.cli_tag || '' }}
+      cli_artifact: ${{ needs.release-cli.result != 'success' && needs.cli-dry-run.outputs.cli_artifact || '' }}
+      container_runtime: podman

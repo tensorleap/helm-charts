@@ -2,6 +2,7 @@ package airgap
 
 import (
 	"archive/tar"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -19,7 +20,7 @@ import (
 
 // Load loads manifest + resources (images, charts) from the tarball using a seekable reader (e.g., *os.File).
 // It reads the manifest from the tar and then loads resources.
-func Load(file io.ReadSeeker) (
+func Load(ctx context.Context, file io.ReadSeeker) (
 	installationManifest *manifest.InstallationManifest,
 	infraChart, serverChart *chart.Chart,
 	err error,
@@ -29,7 +30,7 @@ func Load(file io.ReadSeeker) (
 		return nil, nil, nil, err
 	}
 	_, _ = file.Seek(0, io.SeekStart)
-	infraChart, serverChart, err = LoadResources(file, installationManifest)
+	infraChart, serverChart, err = LoadResources(ctx, file, installationManifest)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -38,7 +39,7 @@ func Load(file io.ReadSeeker) (
 
 // LoadResources loads images and helm charts from the tar file using an already-known manifest.
 // The reader must be positioned at the start of the tar archive.
-func LoadResources(file io.Reader, installationManifest *manifest.InstallationManifest) (infraChart, serverChart *chart.Chart, err error) {
+func LoadResources(ctx context.Context, file io.Reader, installationManifest *manifest.InstallationManifest) (infraChart, serverChart *chart.Chart, err error) {
 	if installationManifest == nil {
 		return nil, nil, fmt.Errorf("installation manifest is required to load resources")
 	}
@@ -48,7 +49,7 @@ func LoadResources(file io.Reader, installationManifest *manifest.InstallationMa
 	var infraChartLoaded bool
 	var serverChartLoaded bool
 
-	dockerClient, err := docker.NewClient()
+	dockerClient, err := docker.NewClient(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

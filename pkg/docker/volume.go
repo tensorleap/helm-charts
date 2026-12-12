@@ -27,7 +27,7 @@ func CreateVolumeIfNotExists(ctx context.Context, name string, labels map[string
 	}
 	labels["owner"] = OWNER
 
-	cli, err := NewClient()
+	cli, err := NewClient(ctx)
 	if err != nil {
 		return volume.Volume{}, fmt.Errorf("docker client: %w", err)
 	}
@@ -68,7 +68,7 @@ func RemoveVolume(ctx context.Context, name string, force bool) error {
 	defer cancel()
 	log.Infof("Remove volume %q", name)
 
-	cli, err := NewClient()
+	cli, err := NewClient(ctx)
 	if err != nil {
 		return fmt.Errorf("docker client: %w", err)
 	}

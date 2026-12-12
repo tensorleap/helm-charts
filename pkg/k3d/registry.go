@@ -8,13 +8,13 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/AlecAivazis/survey/v2"
 	dockerimage "github.com/docker/docker/api/types/image"
+	"github.com/docker/docker/api/types/registry"
 	"github.com/tensorleap/helm-charts/pkg/docker"
 	"github.com/tensorleap/helm-charts/pkg/local"
 	"github.com/tensorleap/helm-charts/pkg/log"
@@ -157,7 +157,9 @@ func CacheImage(ctx context.Context, dockerClient docker.Client, image string, r
 	retry := PUSH_IMAGE_RETRY
 	for {
 		resp, err := dockerClient.ImagePush(ctx, targetImage, dockerimage.PushOptions{
-			RegistryAuth: "empty auth",
+			// A valid, empty login: Docker ignores a header it can't decode,
+			// but Podman rejects it.
+			RegistryAuth: emptyRegistryAuth(),
 		})
 		if err != nil {
 			return fmt.Errorf("docker failed to push the image '%s': %w", targetImage, err)
@@ -195,6 +197,15 @@ func CacheImage(ctx context.Context, dockerClient docker.Client, image string, r
 	return nil
 }
 
+// emptyRegistryAuth is an encoded empty login for the X-Registry-Auth header.
+func emptyRegistryAuth() string {
+	encoded, err := registry.EncodeAuthConfig(registry.AuthConfig{})
+	if err != nil {
+		return ""
+	}
+	return encoded
+}
+
 func CacheImagesInParallel(ctx context.Context, images []string, regPort string, isAirgap bool, imageCachingMethod string) error {
 
 	imagesNotInRegistry := []string{}
@@ -210,7 +221,7 @@ func CacheImagesInParallel(ctx context.Context, images []string, regPort string,
 		}
 	}
 
-	dockerClient, err := docker.NewClient()
+	dockerClient, err := docker.NewClient(ctx)
 	if err != nil {
 		return err
 	}
@@ -237,84 +248,85 @@ func CacheImagesInParallel(ctx context.Context, images []string, regPort string,
 	return nil
 }
 
-func CheckDockerRequirements(checkDockerRequirementImage string, isAirgap bool) error {
+// CheckEngineRequirements checks the container engine (Docker or Podman) has
+// the memory and free storage an install needs, and asks whether to go on when
+// it doesn't. It talks to the engine's API only: no docker command is needed.
+func CheckEngineRequirements(ctx context.Context, checkRequirementImage string, isAirgap bool) error {
 	if os.Getenv("DISABLE_DOCKER_CHECKS") == "true" {
 		return nil
 	}
-	_, err := exec.LookPath("docker")
+	engineClient, err := docker.NewClient(ctx)
 	if err != nil {
-		return errors.New("docker is not installed. docker is prerequisite, please install it and retry. https://docs.docker.com/engine/install/")
-	}
-
-	cmd := exec.Command("docker", "ps")
-	err = cmd.Run()
-	if err != nil {
-		return errors.New("docker is not running")
-	}
-
-	log.Println("Checking docker memory limits...")
-	dockerClient, err := docker.NewClient()
-	if err != nil {
-		return fmt.Errorf("docker failed to get client: %w", err)
-	}
-	dockerInfo, err := dockerClient.Info(context.Background())
-	if err != nil {
-		log.Fatalf("Failed getting docker info, %s", err)
 		return err
 	}
-	dockerMemoryPretty := fmt.Sprintf("%dGb", dockerInfo.MemTotal/(1024*1024*1024))
-	log.Printf("Docker has %s memory available.\n", dockerMemoryPretty)
+	defer func() { _ = engineClient.Close() }()
+	engine := docker.EngineName()
 
-	log.Println("Checking docker storage limits...")
-	log.Printf("Docker data root: %s\n", dockerInfo.DockerRootDir)
+	log.Printf("Checking %s memory limits...\n", engine)
+	engineInfo, err := engineClient.Info(ctx)
+	if err != nil {
+		return fmt.Errorf("reading %s info: %w", engine, err)
+	}
+	log.Printf("%s has %dGb memory available.\n", engine, engineInfo.MemTotal/(1024*1024*1024))
+
+	log.Printf("Checking %s storage limits...\n", engine)
+	log.Printf("%s data root: %s\n", engine, engineInfo.DockerRootDir)
 
 	if !isAirgap {
-		_, err = dockerClient.ImagePull(context.Background(), checkDockerRequirementImage, dockerimage.PullOptions{})
-		if err != nil {
-			log.Fatalf("Failed pulling  %s image, %s", checkDockerRequirementImage, err)
+		if err := docker.PullImage(ctx, checkRequirementImage); err != nil {
+			return fmt.Errorf("pulling the storage check image: %w", err)
 		}
 	}
 
-	runCmdStr := fmt.Sprintf("docker run --rm %s df -P /", checkDockerRequirementImage)
-	cmd = exec.Command("sh", "-c", runCmdStr)
-	dfOutputBytes, err := cmd.Output()
+	dfOutput, err := docker.RunContainerOutput(ctx, checkRequirementImage, []string{"df", "-P", "/"})
 	if err != nil {
-		log.Warnf("Failed checking docker storage: %s", err)
-		if err := askToContinueWithStorageIssue("Unable to check docker storage. Do you want to continue anyway?"); err != nil {
-			return err
-		}
-		return nil
+		log.Warnf("Failed checking %s storage: %s", engine, err)
+		return askToContinueWithStorageIssue(fmt.Sprintf("Unable to check %s storage. Do you want to continue anyway?", engine))
 	}
-	// the output looks like this:
-	// Filesystem           1024-blocks    Used Available Capacity Mounted on
-	// overlay              345672852  98074428 229966016  30% /
-	dfOutput := string(dfOutputBytes)
-	dfOutputLines := strings.Split(dfOutput, "\n")
-	dfOutputWords := strings.Fields(dfOutputLines[1])
-	dockerTotalStorageKB, _ := strconv.Atoi(dfOutputWords[1])
-	dockerTotalStoragePretty := fmt.Sprintf("%dGb", dockerTotalStorageKB/(1024*1024))
-	dockerFreeStorageKB, _ := strconv.Atoi(dfOutputWords[3])
-	dockerFreeStoragePretty := fmt.Sprintf("%dGb", dockerFreeStorageKB/(1024*1024))
-	log.Printf("Docker has %s free storage available (%s total).\n", dockerFreeStoragePretty, dockerTotalStoragePretty)
+	totalKB, freeKB, err := parseDfOutput(dfOutput)
+	if err != nil {
+		log.Warnf("Failed checking %s storage: %s", engine, err)
+		return askToContinueWithStorageIssue(fmt.Sprintf("Unable to check %s storage. Do you want to continue anyway?", engine))
+	}
+	log.Printf("%s has %dGb free storage available (%dGb total).\n", engine, freeKB/(1024*1024), totalKB/(1024*1024))
+
 	var noResources bool
-
-	if dockerInfo.MemTotal < REQUIRED_MEMORY {
-		log.Printf("Please increase docker memory limit to at least %s\n", REQUIRED_MEMORY_PRETTY)
+	if engineInfo.MemTotal < REQUIRED_MEMORY {
+		log.Printf("Please increase %s memory limit to at least %s\n", engine, REQUIRED_MEMORY_PRETTY)
 		noResources = true
 	}
-
-	if int64(dockerFreeStorageKB) < REQUIRED_STORAGE_KB {
-		log.Printf("Please increase docker storage limit, tensorleap requires at least %s free storage\n", REQUIRED_STORAGE_PRETTY)
+	if freeKB < REQUIRED_STORAGE_KB {
+		log.Printf("Please increase %s storage limit, tensorleap requires at least %s free storage\n", engine, REQUIRED_STORAGE_PRETTY)
 		noResources = true
 	}
-
 	if noResources {
-		if err := askToContinueWithStorageIssue("Docker resources are below recommended levels. Do you want to continue anyway?"); err != nil {
-			return err
-		}
+		return askToContinueWithStorageIssue(fmt.Sprintf("%s resources are below recommended levels. Do you want to continue anyway?", engine))
 	}
-
 	return nil
+}
+
+// parseDfOutput reads `df -P /`, which looks like:
+//
+//	Filesystem           1024-blocks    Used Available Capacity Mounted on
+//	overlay              345672852  98074428 229966016  30% /
+func parseDfOutput(output string) (totalKB, freeKB int64, err error) {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	if len(lines) < 2 {
+		return 0, 0, fmt.Errorf("unexpected df output: %q", output)
+	}
+	fields := strings.Fields(lines[len(lines)-1])
+	if len(fields) < 4 {
+		return 0, 0, fmt.Errorf("unexpected df output: %q", output)
+	}
+	totalKB, err = strconv.ParseInt(fields[1], 10, 64)
+	if err != nil {
+		return 0, 0, fmt.Errorf("parsing df total %q: %w", fields[1], err)
+	}
+	freeKB, err = strconv.ParseInt(fields[3], 10, 64)
+	if err != nil {
+		return 0, 0, fmt.Errorf("parsing df available %q: %w", fields[3], err)
+	}
+	return totalKB, freeKB, nil
 }
 
 func askToContinueWithStorageIssue(message string) error {
@@ -322,8 +334,8 @@ func askToContinueWithStorageIssue(message string) error {
 		log.Warnf("%s (auto-continuing in non-interactive mode)", message)
 		return nil
 	}
-	if err := local.RequireTerminal("whether to continue with low Docker resources",
-		"increase Docker's resources, or pass --yes to continue anyway"); err != nil {
+	if err := local.RequireTerminal("whether to continue with low "+docker.EngineName()+" resources",
+		"increase "+docker.EngineName()+"'s resources, or pass --yes to continue anyway"); err != nil {
 		return err
 	}
 	prompt := survey.Confirm{

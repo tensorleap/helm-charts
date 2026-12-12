@@ -169,3 +169,20 @@ func TestDownloadDockerImages(t *testing.T) {
 		}
 	})
 }
+
+// Docker lists Docker Hub images without "docker.io/"; Podman keeps it. Both must count as present.
+func TestSplitImagesByTags(t *testing.T) {
+	wanted := []string{"rancher/k3s:v1.31.5-k3s1", "docker.io/library/busybox:1.36", "public.ecr.aws/tensorleap/engine:abc", "missing/image:1"}
+	cases := map[string][]image.Summary{
+		"docker": {{RepoTags: []string{"rancher/k3s:v1.31.5-k3s1", "busybox:1.36", "public.ecr.aws/tensorleap/engine:abc"}}},
+		"podman": {{RepoTags: []string{"docker.io/rancher/k3s:v1.31.5-k3s1", "docker.io/library/busybox:1.36", "public.ecr.aws/tensorleap/engine:abc"}}},
+	}
+	for name, local := range cases {
+		t.Run(name, func(t *testing.T) {
+			found, notFound := splitImagesByTags(wanted, local)
+			if !slices.Equal(found, wanted[:3]) || !slices.Equal(notFound, wanted[3:]) {
+				t.Fatalf("found %v, not found %v", found, notFound)
+			}
+		})
+	}
+}

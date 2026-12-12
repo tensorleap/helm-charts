@@ -1,12 +1,11 @@
 package containerd
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"os/exec"
 	"strings"
 
+	"github.com/tensorleap/helm-charts/pkg/docker"
 	"github.com/tensorleap/helm-charts/pkg/log"
 )
 
@@ -91,7 +90,7 @@ func PruneContainerdExceptImageList(ctx context.Context, dockerName, namespace s
 		return nil
 	}
 
-	args := []string{"exec", dockerName, "ctr", "-n", namespace, "images", "rm"}
+	args := []string{"ctr", "-n", namespace, "images", "rm"}
 	digestRefs := make(map[string]string, 0)
 	for _, dg := range deleteDigests {
 		refs := digestToRefs[dg]
@@ -105,17 +104,14 @@ func PruneContainerdExceptImageList(ctx context.Context, dockerName, namespace s
 	}
 
 	if dryRun {
-		log.Infof("[dry-run] docker %s", strings.Join(args, " "))
+		log.Infof("[dry-run] in %s: %s", dockerName, strings.Join(args, " "))
 		return nil
 	}
 
 	log.Infof("Deleting %d images from Containerd", len(deleteDigests))
 
-	cmd := exec.CommandContext(ctx, "docker", args...)
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("delete failed: %v\n%s", err, out.String())
+	if out, err := execInNode(ctx, dockerName, args); err != nil {
+		return fmt.Errorf("delete failed: %w\n%s", err, out)
 	}
 	log.Infof("Deleted %d images from Containerd", len(deleteDigests))
 	return nil
@@ -123,14 +119,16 @@ func PruneContainerdExceptImageList(ctx context.Context, dockerName, namespace s
 
 // --- helpers ---
 
+// execInNode runs cmd in the k3d node container through the container engine's
+// API; tests replace it.
+var execInNode = docker.ExecInContainer
+
 func listImages(ctx context.Context, dockerName, ns string) ([]imgRow, error) {
-	cmd := exec.CommandContext(ctx, "docker", "exec", dockerName, "ctr", "-n", ns, "images", "ls")
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("list images: %w\n%s", err, out.String())
+	out, err := execInNode(ctx, dockerName, []string{"ctr", "-n", ns, "images", "ls"})
+	if err != nil {
+		return nil, fmt.Errorf("list images: %w\n%s", err, out)
 	}
-	lines := linesTrim(out.String())
+	lines := linesTrim(out)
 	if len(lines) <= 1 {
 		return nil, nil
 	}
@@ -171,16 +169,13 @@ func digestsInUse(ctx context.Context, dockerName, ns string, dgs []string) (map
 	}
 
 	check := func(args ...string) error {
-		cmd := exec.CommandContext(ctx, "docker", append([]string{"exec", dockerName, "ctr", "-n", ns}, args...)...)
-		var out bytes.Buffer
-		cmd.Stdout, cmd.Stderr = &out, &out
-		if err := cmd.Run(); err != nil {
+		text, err := execInNode(ctx, dockerName, append([]string{"ctr", "-n", ns}, args...))
+		if err != nil {
 			// treat "no such" as empty
-			if !strings.Contains(out.String(), "not found") {
-				return fmt.Errorf("%s: %v\n%s", strings.Join(args, " "), err, out.String())
+			if !strings.Contains(text, "not found") {
+				return fmt.Errorf("%s: %w\n%s", strings.Join(args, " "), err, text)
 			}
 		}
-		text := out.String()
 		for _, p := range first12 {
 			if strings.Contains(text, p) {
 				// find full match (best effort)

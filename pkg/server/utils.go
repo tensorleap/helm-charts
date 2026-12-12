@@ -7,6 +7,7 @@ import (
 
 	"github.com/AlecAivazis/survey/v2"
 	"github.com/tensorleap/helm-charts/pkg/containerd"
+	"github.com/tensorleap/helm-charts/pkg/docker"
 	"github.com/tensorleap/helm-charts/pkg/helm"
 	"github.com/tensorleap/helm-charts/pkg/helm/chart"
 	"github.com/tensorleap/helm-charts/pkg/k3d"
@@ -27,7 +28,7 @@ const (
 // "use latest version?" prompt and always resolves to the latest tag (unless
 // the caller passed an explicit --tag) — upgrade should never offer to stay
 // on the current version. install/reinstall pass false to keep the prompt.
-func InitInstallationProcess(flags *InstallationSourceFlags, previousMnf *manifest.InstallationManifest, forceLatestVersion bool) (mnf *manifest.InstallationManifest, isAirGap bool, infraHelmChart, serverHelmChart *chart.Chart, err error) {
+func InitInstallationProcess(ctx context.Context, flags *InstallationSourceFlags, previousMnf *manifest.InstallationManifest, forceLatestVersion bool) (mnf *manifest.InstallationManifest, isAirGap bool, infraHelmChart, serverHelmChart *chart.Chart, err error) {
 	isAirGap = flags.IsAirGap()
 	if isAirGap {
 		log.DisableReporting()
@@ -36,7 +37,7 @@ func InitInstallationProcess(flags *InstallationSourceFlags, previousMnf *manife
 		if err != nil {
 			return nil, false, nil, nil, err
 		}
-		mnf, infraHelmChart, serverHelmChart, err = airgap.Load(file)
+		mnf, infraHelmChart, serverHelmChart, err = airgap.Load(ctx, file)
 		if err != nil {
 			log.SendCloudReport("error", "Failed to load airgap installation file", "Failed",
 				&map[string]interface{}{"error": err.Error()})
@@ -233,6 +234,9 @@ func SaveInstallation(mnf *manifest.InstallationManifest, installationParams *In
 	err := mnf.Save(local.GetInstallationManifestPath())
 	if err != nil {
 		return err
+	}
+	if choice, ok := docker.SelectedChoice(); ok {
+		installationParams.Choice = choice
 	}
 	return installationParams.Save()
 }

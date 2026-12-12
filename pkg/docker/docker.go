@@ -19,13 +19,22 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/spf13/pflag"
 	"github.com/tensorleap/helm-charts/pkg/log"
-	"k8s.io/utils/strings/slices"
 )
 
 type Client = client.APIClient
 
-// this is a copy of the function from github.com/k3d-io/k3d/v5/pkg/runtimes/docker/util.go but with our log level
-func NewClient() (Client, error) {
+// NewClient returns a client for the install's container engine (Docker or
+// Podman), choosing the engine first if this process hasn't yet.
+func NewClient(ctx context.Context) (Client, error) {
+	if err := EnsureEngine(ctx); err != nil {
+		return nil, err
+	}
+	return newDefaultClient()
+}
+
+// newDefaultClient follows $DOCKER_HOST and the docker context, like the docker
+// CLI. A copy of the function from github.com/k3d-io/k3d/v5/pkg/runtimes/docker/util.go but with our log level.
+func newDefaultClient() (Client, error) {
 	dockerCli, err := command.NewDockerCli(command.WithStandardStreams())
 	if err != nil {
 		return nil, fmt.Errorf("failed to create new docker CLI with standard streams: %w", err)
@@ -276,19 +285,34 @@ func GetExistedAndNotExistedImages(dockerCli client.APIClient, imageNames []stri
 		return
 	}
 
-outer:
-	for _, imageName := range imageNames {
-		trimImageName := trimDefaultRegistry(imageName)
-		for _, image := range allLocalImages {
-			if slices.Contains(image.RepoTags, trimImageName) {
-				foundImages = append(foundImages, imageName)
-				continue outer
-			}
-		}
-		notFoundImages = append(notFoundImages, imageName)
-	}
-
+	foundImages, notFoundImages = splitImagesByTags(imageNames, allLocalImages)
 	return
+}
+
+// normalizeImageName drops the parts Docker leaves out of Docker Hub names
+// ("docker.io/", "library/"), so Docker and Podman tags compare equal.
+func normalizeImageName(imageName string) string {
+	return strings.TrimPrefix(trimDefaultRegistry(imageName), "library/")
+}
+
+// splitImagesByTags matches image names against the engine's tags by exact
+// name. Docker lists Docker Hub images without "docker.io/" (rancher/x:tag);
+// Podman keeps it (docker.io/rancher/x:tag), so both forms match.
+func splitImagesByTags(imageNames []string, localImages []image.Summary) (found, notFound []string) {
+	tags := map[string]bool{}
+	for _, img := range localImages {
+		for _, tag := range img.RepoTags {
+			tags[normalizeImageName(tag)] = true
+		}
+	}
+	for _, imageName := range imageNames {
+		if tags[normalizeImageName(imageName)] {
+			found = append(found, imageName)
+		} else {
+			notFound = append(notFound, imageName)
+		}
+	}
+	return found, notFound
 }
 
 func EnsureImagesExists(dockerCli client.APIClient, imageNames []string) error {
@@ -307,7 +331,7 @@ func EnsureImagesExists(dockerCli client.APIClient, imageNames []string) error {
 // TryRemoveContainer stops and removes a Docker container by name. Best-effort:
 // returns nil if the container doesn't exist or removal fails gracefully.
 func TryRemoveContainer(ctx context.Context, containerName string) error {
-	dockerClient, err := NewClient()
+	dockerClient, err := NewClient(ctx)
 	if err != nil {
 		return nil
 	}
