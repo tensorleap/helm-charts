@@ -90,6 +90,17 @@ runner** when `JOB_TYPE`/`JOB_ID` are set (`isProcessJob()`).
   sizing from "auto-settings" + machine types.
 - The RabbitMQ **consumer** (single durable queue `feedback`) and the **socket.io**
   server.
+- **Python packages (dependency builds)** — `PythonPackagesController`
+  (`/api/v2/pythonPackages/{getStatus,startRequirementsCheck,getRequirementsCheck}`,
+  jwt). A requirements check runs a k8s Job from ConfigMap
+  `python-packages-check-job-template-cm` (label `pythonPackagesCheck=true`, only
+  rendered when `global.pythonPackages.enabled` + `path`). Results are typed kinds
+  (`ok`, `folder_not_found`, `folder_empty`, `missing`, `wrong_platform`,
+  `collision`, `no_source`, `index_unreachable|auth|cert`). A failed dependency build
+  surfaces its result as the job-failure notification (`failureInfo.pythonPackages`,
+  from the `image-dependencies-builder` container) instead of the generic message.
+  Engine settings group `PYTHON_PACKAGES` (`PIP_INDEX_*`, `PYTHON_PACKAGES_DIR*`);
+  secret setting values are now masked in the settings API response.
 - Keycloak bearer validation; local JWT; API-key (CLI) bearer.
 
 **Health & probes.** `GET /api/v2/monitor/healthCheck` → 200 with
@@ -353,7 +364,8 @@ elasticsearch CR, minio, rabbitmq, keycloak, ingress-nginx, datadog) and
 deps pinned exactly; bundled tarballs updated via `helm dependency build`.
 
 **`leap server` subcommands** (`cmd/server/`): `install`
-`[--local --yes --data-dir --tag --gpus --gpu-devices --port]`, `upgrade`
+`[--local --yes --data-dir --tag --gpus --gpu-devices --port --python-packages-dir]`
+(`--python-packages-dir` = wheel folder, validated for existence/readability/`.whl` files, mounted read-only via `global.pythonPackages` hostPath or `existingClaim`; env `PYTHON_PACKAGES_DIR`), `upgrade`
 (always latest; minor bump → reinstall), `reinstall`, `uninstall`
 `[--purge|--cleanup|--clear-data|--custom]`,
 `run`/`up`/`start`, `stop`/`down`, `check` *(stub — prints only "Check command")*,
