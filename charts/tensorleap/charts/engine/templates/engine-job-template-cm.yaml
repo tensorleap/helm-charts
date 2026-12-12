@@ -60,6 +60,9 @@ data:
               volumeMounts:
                 - name: shared-logs
                   mountPath: /shared/logs
+              {{- if include "tensorleap.pythonPackages.enabled" . }}
+                {{- include "tensorleap.pythonPackages.volumeMount" . | nindent 16 }}
+              {{- end }}
           containers:
             - image: {{ .Values.image_name }}:{{ .Values.image_tag }}
               imagePullPolicy: IfNotPresent
@@ -105,6 +108,9 @@ data:
                 claimName: tensorleap-minio
             - name: shared-logs
               emptyDir: {}  # Define shared-logs volume
+          {{- if include "tensorleap.pythonPackages.enabled" . }}
+            {{- include "tensorleap.pythonPackages.volume" . | nindent 12 }}
+          {{- end }}
             # Phase 1 (Redis->storage migration): per-job shared dir.
             # k3d is single-node, so this hostPath is effectively a ReadWriteMany
             # volume shared by the main pod, generic-process and streaming-handler.

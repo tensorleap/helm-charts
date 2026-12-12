@@ -63,3 +63,9 @@ data:
 {{- if .Values.pipExtraIndexUrl }}
   PIP_EXTRA_INDEX_URL: {{ .Values.pipExtraIndexUrl | quote }}
 {{- end }}
+{{- if include "tensorleap.pythonPackages.enabled" . }}
+  PYTHON_PACKAGES_DIR: {{ .Values.global.pythonPackages.path | quote }}
+{{- end }}
+{{- if .Values.isAirgap }}
+  IS_AIRGAP: "true"
+{{- end }}

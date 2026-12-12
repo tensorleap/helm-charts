@@ -82,6 +82,21 @@ func TestCreateTensorleapChartValues(t *testing.T) {
 
 		assert.Equal(t, expected, result)
 	})
+
+	t.Run("python packages folder and airgap", func(t *testing.T) {
+		params := &ServerHelmValuesParams{HostName: "nsa.gov", PythonPackagesDir: "/data/python-packages", IsAirgap: true}
+		result, err := CreateTensorleapChartValues(params)
+		assert.NoError(t, err)
+		assert.Equal(t, Record{"enabled": true, "path": "/data/python-packages"}, result["global"].(Record)["pythonPackages"])
+		assert.Equal(t, true, result["tensorleap-node-server"].(Record)["isAirgap"])
+	})
+
+	t.Run("no python packages folder adds no values", func(t *testing.T) {
+		result, err := CreateTensorleapChartValues(&ServerHelmValuesParams{HostName: "nsa.gov"})
+		assert.NoError(t, err)
+		assert.NotContains(t, result["global"].(Record), "pythonPackages")
+		assert.NotContains(t, result["tensorleap-node-server"].(Record), "isAirgap")
+	})
 }
 
 func TestDictionaryLoading(t *testing.T) {
