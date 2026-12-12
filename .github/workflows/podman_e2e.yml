@@ -63,7 +63,8 @@ jobs:
           grep "^containerRuntime: podman$" "$PARAMS"
           grep "^containerHost: unix:///run/podman/podman.sock$" "$PARAMS"
           test "$(stat -c %G /run/podman/podman.sock)" = tensorleap
-          test "$(sudo podman inspect "$NODE" --format '{{.HostConfig.NanoCpus}}')" = 2000000000
+          # Podman 4 applies the limit to the cgroup without showing it in inspect
+          test "$(sudo podman exec "$NODE" cat /sys/fs/cgroup/cpu.max)" = "200000 100000"
           sudo podman exec "$NODE" cat /tmp/tl-dataset/hello.txt | grep -q hello-podman
           curl -fsS -o /dev/null http://127.0.0.1:4589/
           $TL tools k3d cluster list | grep tensorleap
