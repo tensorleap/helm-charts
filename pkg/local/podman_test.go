@@ -58,7 +58,8 @@ func TestPreparePodmanHost(t *testing.T) {
 			t.Fatal(err)
 		}
 		socket, err := os.ReadFile(filepath.Join(root, PODMAN_SOCKET_DROPIN))
-		if err != nil || !strings.Contains(string(socket), "SocketGroup="+SHARED_GROUP_NAME) || !strings.Contains(string(socket), "SocketMode=0660") {
+		if err != nil || !strings.Contains(string(socket), "SocketGroup="+SHARED_GROUP_NAME) || !strings.Contains(string(socket), "SocketMode=0660") ||
+			!strings.Contains(string(socket), "ExecStartPost=/usr/bin/chmod 0750 /run/podman") {
 			t.Errorf("socket drop-in = %q, %v", socket, err)
 		}
 		if ok, _ := PodmanRegistryIsInsecure(5699); !ok {

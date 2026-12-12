@@ -33,6 +33,7 @@ const (
 	podmanRegistriesConf    = "/etc/containers/registries.conf"
 	podmanRegistriesConfDir = "/etc/containers/registries.conf.d"
 	podmanClusterLabel      = "k3d.cluster=tensorleap"
+	podmanSocketDir         = "/run/podman"
 )
 
 // hostFile is one root-owned file and the content it must have.
@@ -44,7 +45,10 @@ type hostFile struct {
 func podmanHostFiles(podmanPath string) []hostFile {
 	return []hostFile{
 		{PODMAN_SOCKET_DROPIN, "# Written by Tensorleap: lets the " + SHARED_GROUP_NAME + " group use Podman's API.\n" +
-			"[Socket]\nSocketGroup=" + SHARED_GROUP_NAME + "\nSocketMode=0660\n"},
+			"[Socket]\nSocketGroup=" + SHARED_GROUP_NAME + "\nSocketMode=0660\n" +
+			// Podman's tmpfiles rule makes the socket's directory root-only (0700) at every boot
+			"ExecStartPost=/usr/bin/chgrp " + SHARED_GROUP_NAME + " " + podmanSocketDir + "\n" +
+			"ExecStartPost=/usr/bin/chmod 0750 " + podmanSocketDir + "\n"},
 		{PODMAN_SERVICE_DROPIN, "# Written by Tensorleap: image loads buffer in TMPDIR; keep them off a small /tmp.\n" +
 			"[Service]\nEnvironment=TMPDIR=/var/tmp\n"},
 		{PODMAN_RESTART_UNIT, "# Written by Tensorleap: Podman has no daemon to restart the cluster after a reboot.\n" +
