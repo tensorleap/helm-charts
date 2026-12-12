@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"testing"
 
@@ -26,7 +28,8 @@ type fakeEngine struct {
 // process engine, the environment, the data dir and the OS.
 func stubEngines(t *testing.T, engines map[string]fakeEngine) {
 	t.Helper()
-	prevIdentify, prevGoos := identify, goos
+	prevIdentify, prevGoos, prevLookPath := identify, goos, lookPath
+	lookPath = func(file string) (string, error) { return "", exec.ErrNotFound }
 	identify = func(_ context.Context, host string) (identifiedEngine, error) {
 		e, ok := engines[host]
 		if !ok {
@@ -49,7 +52,7 @@ func stubEngines(t *testing.T, engines map[string]fakeEngine) {
 	t.Setenv(local.DATA_DIR_ENV_NAME, t.TempDir())
 	ResetEngine()
 	t.Cleanup(func() {
-		identify, goos = prevIdentify, prevGoos
+		identify, goos, lookPath = prevIdentify, prevGoos, prevLookPath
 		ResetEngine()
 	})
 }
@@ -61,7 +64,8 @@ func TestDetect(t *testing.T) {
 		engines    map[string]fakeEngine
 		dockerHost string
 		requested  Engine
-		rootless   bool // a rootless Podman socket exists for this user
+		rootless   bool     // a rootless Podman socket exists for this user
+		commands   []string // commands on PATH
 		goos       string
 		want       Choice
 		wantErr    error
@@ -85,6 +89,8 @@ func TestDetect(t *testing.T) {
 		{name: "DOCKER_HOST is another engine than requested", dockerHost: "tcp://10.0.0.1:2375", engines: map[string]fakeEngine{"tcp://10.0.0.1:2375": {engine: EngineDocker}},
 			requested: EnginePodman, wantErr: ErrEngineNotRequestedType},
 		{name: "nothing answers", engines: map[string]fakeEngine{}, wantErr: ErrNoEngine},
+		{name: "podman installed, its socket off", engines: map[string]fakeEngine{}, commands: []string{"podman"}, wantErr: ErrPodmanNotRunning},
+		{name: "docker and podman installed, neither answers", engines: map[string]fakeEngine{}, commands: []string{"podman", "docker"}, wantErr: ErrNoEngine},
 		{name: "docker not usable by this user", engines: map[string]fakeEngine{"": {err: noPermission}}, wantErr: ErrDockerNoPermission},
 		{name: "rootless podman only", engines: map[string]fakeEngine{}, rootless: true, wantErr: ErrPodmanRootless},
 		{name: "rootless podman through DOCKER_HOST", dockerHost: "unix:///run/user/1000/podman/podman.sock",
@@ -95,6 +101,12 @@ func TestDetect(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			stubEngines(t, c.engines)
 			t.Setenv(DOCKER_HOST_ENV, c.dockerHost)
+			lookPath = func(file string) (string, error) {
+				if slices.Contains(c.commands, file) {
+					return "/usr/bin/" + file, nil
+				}
+				return "", exec.ErrNotFound
+			}
 			if c.goos != "" {
 				goos = c.goos
 			}

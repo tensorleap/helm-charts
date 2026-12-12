@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -274,8 +275,16 @@ func Detect(ctx context.Context, requested Engine) (Choice, error) {
 	if errors.Is(dockerErr, fs.ErrPermission) {
 		return Choice{}, notReadyError(EngineDocker, dockerErr)
 	}
+	// Podman installed with its socket off (the default) is not "no engine"
+	if _, podmanErr := lookPath("podman"); podmanErr == nil && goos == "linux" {
+		if _, dockerErr := lookPath("docker"); dockerErr != nil {
+			return Choice{}, ErrPodmanNotRunning
+		}
+	}
 	return Choice{}, ErrNoEngine
 }
+
+var lookPath = exec.LookPath
 
 type identifiedEngine struct {
 	engine   Engine
