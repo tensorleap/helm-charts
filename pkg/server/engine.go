@@ -89,11 +89,15 @@ func PrepareEngineHost() {
 	}
 }
 
-// ReapplyCPULimit limits the cluster to the install's --cpu-limit again after
-// it starts. Docker keeps an updated limit across restarts; Podman 4 does not.
-func ReapplyCPULimit(ctx context.Context) error {
+// ReapplyNodeLimits sets the cluster's container limits again after it starts:
+// the install's --cpu-limit, and no process limit. Docker keeps an updated
+// limit across restarts; Podman 4 does not.
+func ReapplyNodeLimits(ctx context.Context) error {
 	if !docker.IsPodman() {
 		return nil
+	}
+	if err := k3d.RemovePidsLimits(ctx); err != nil {
+		log.Warnf("Could not lift Podman's process limit on the cluster (%v); large jobs may restart the cluster", err)
 	}
 	params, err := LoadInstallationParamsFromPrevious()
 	if err != nil || params.CpuLimit == "" {

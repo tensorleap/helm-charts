@@ -54,7 +54,7 @@ need no sudo):
 |---|---|
 | `/etc/systemd/system/podman.socket.d/tensorleap.conf` | Lets the `tensorleap` group use Podman's socket (`SocketGroup=tensorleap`, `SocketMode=0660`), as the `docker` group does for Docker. Podman's own tmpfiles rule makes `/run/podman` root-only at every boot, so the drop-in also opens that directory to the group (`0750`) when the socket starts. |
 | `/etc/systemd/system/podman.service.d/tensorleap.conf` | Sets `TMPDIR` to the `tmp` folder of Podman's image store (`graphroot` in `storage.conf`, by default `/var/lib/containers/storage/tmp`): Podman's API buffers a whole image archive in `TMPDIR` on load and save, so it goes on the disk sized for images, not a small `/tmp` or root disk. Points the service at the file below with `CONTAINERS_CONF_OVERRIDE`. |
-| `/etc/containers/tensorleap-api-service.conf` | Used only by the API service: container logs (`k8s-file`, 100 MB cap) and events in files, as Docker does, not journald. Podman 4's journald reader can fail with "unable to open a handle to the library", which ends the log stream k3d reads to see the node start. The `podman` command keeps the host's settings. |
+| `/etc/containers/tensorleap-api-service.conf` | Used only by the API service: no process limit on containers (`pids_limit = 0`, see below); container logs (`k8s-file`, 100 MB cap) and events in files, as Docker does, not journald. Podman 4's journald reader can fail with "unable to open a handle to the library", which ends the log stream k3d reads to see the node start. The `podman` command keeps the host's settings. |
 | `/etc/systemd/system/tensorleap-podman-restart.service` | Starts the cluster's containers after a reboot: Podman has no daemon to do it. A reboot also starts a cluster that `leap server stop` stopped. It applies the CPU limit again, and creates a missing bind-mount source (a dataset under `/tmp`, say) as Docker does: Podman won't start the container without it. |
 | `/etc/containers/registries.conf.d/tensorleap.conf` | Lets Podman push airgap images to the cluster's registry at `127.0.0.1:<registry-port>` over plain HTTP. Written for the default port 5699, and again at an airgap install with another `--registry-port`. Not written when your own `registries.conf` already allows it. |
 
@@ -71,6 +71,16 @@ container's cgroup (`cpu.max`) but not in `podman inspect`'s `NanoCpus`.
 Podman 4 also forgets an updated limit when the container restarts; Docker
 keeps it. So the node container carries its limit in a `tensorleap_cpus` label:
 `leap server run` applies it again, and so does the restart unit after a reboot.
+
+## Process limit
+
+Podman limits each container to 2048 processes; Docker sets no limit. A k3s
+node running an evaluate's workers needs more. When it hits the limit, its
+containerd can't fork and crashes, the node restarts, and the job fails. The
+installer removes the limit on the cluster's containers after it creates them
+and after `leap server run`. The API service's containers.conf also sets
+`pids_limit = 0`, so a node created there starts without a limit and keeps
+that through restarts.
 
 ## Airgap
 

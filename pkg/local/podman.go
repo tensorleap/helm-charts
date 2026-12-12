@@ -64,7 +64,9 @@ func podmanHostFiles(podmanPath, tmpDir string) []hostFile {
 			"ExecStartPost=/usr/bin/chgrp " + SHARED_GROUP_NAME + " " + podmanSocketDir + "\n" +
 			"ExecStartPost=/usr/bin/chmod 0750 " + podmanSocketDir + "\n"},
 		{PODMAN_SERVICE_CONTAINERS_CONF, "# Written by Tensorleap: used only by the Podman API service (podman.service).\n" +
-			"[containers]\nlog_driver = \"k8s-file\"\nlog_size_max = 104857600\n\n" +
+			"[containers]\nlog_driver = \"k8s-file\"\nlog_size_max = 104857600\n" +
+			// a k3s node running Tensorleap's jobs starts more than Podman's default 2048 processes
+			"pids_limit = 0\n\n" +
 			"[engine]\nevents_logger = \"file\"\n"},
 		{PODMAN_SERVICE_DROPIN, "# Written by Tensorleap: image loads and saves buffer whole archives in TMPDIR;\n" +
 			"# keep them on the disk that holds Podman's images, not a small /tmp or root disk.\n" +

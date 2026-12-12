@@ -121,6 +121,30 @@ func setPodmanContainerCPUs(ctx context.Context, cli Client, containerID string,
 	return nil
 }
 
+// RemovePidsLimit lets a container start any number of processes, as Docker's
+// containers can. Podman caps each container at 2048 (containers.conf
+// pids_limit), and a k3s node running Tensorleap's jobs needs more: at the cap
+// containerd can't fork, crashes, and the node restarts.
+func RemovePidsLimit(ctx context.Context, containerID string) error {
+	if !IsPodman() {
+		return nil
+	}
+	cli, err := NewClient(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = cli.Close() }()
+	return removePodmanPidsLimit(ctx, cli, containerID)
+}
+
+func removePodmanPidsLimit(ctx context.Context, cli Client, containerID string) error {
+	body := []byte(`{"pids":{"limit":-1}}`)
+	if err := podmanPost(ctx, cli, "/containers/"+neturl.PathEscape(containerID)+"/update", body); err != nil {
+		return fmt.Errorf("removing the process limit of container %s: %w", containerID, err)
+	}
+	return nil
+}
+
 // TagImage tags source as target. For a Docker Hub name Docker's client sends
 // the short form (rancher/x), which Podman 4 answers with 201 without tagging,
 // so on Podman the full name goes to Podman's own endpoint.
