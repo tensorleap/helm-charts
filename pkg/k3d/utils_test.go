@@ -1,6 +1,7 @@
 package k3d
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -126,5 +127,20 @@ func TestParseDfOutput(t *testing.T) {
 	}
 	if _, _, err := parseDfOutput("df: /: No such file"); err == nil {
 		t.Fatal("parseDfOutput accepted output without a filesystem line")
+	}
+}
+
+// Upgrade compares the installed sync registries with the new ones and reinstalls when they differ.
+func TestBuildZotSyncRegistriesIsStable(t *testing.T) {
+	mnf := &manifest.InstallationManifest{}
+	for _, img := range []string{"quay.io/keycloak/keycloak:1", "public.ecr.aws/tensorleap/engine:1", "public.ecr.aws/tensorleap/mirror/docker.io/library/mongo:7",
+		"public.ecr.aws/tensorleap/mirror/quay.io/minio/minio:1", "registry.k8s.io/ingress-nginx/controller:1", "docker.io/library/redis:7"} {
+		mnf.Images.ServerImages = append(mnf.Images.ServerImages, img)
+	}
+	first := BuildZotSyncRegistries(mnf)
+	for i := 0; i < 20; i++ {
+		if got := BuildZotSyncRegistries(mnf); !reflect.DeepEqual(got, first) {
+			t.Fatalf("run %d built %v, first run built %v", i, got, first)
+		}
 	}
 }
