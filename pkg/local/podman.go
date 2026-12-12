@@ -38,7 +38,11 @@ const (
 	podmanRegistriesConf    = "/etc/containers/registries.conf"
 	podmanRegistriesConfDir = "/etc/containers/registries.conf.d"
 	podmanClusterLabel      = "k3d.cluster=tensorleap"
-	podmanSocketDir         = "/run/podman"
+	// PODMAN_CPUS_LABEL on a cluster container holds its --cpu-limit: Podman 4
+	// forgets an updated limit when the container restarts, so the restart unit
+	// applies it again.
+	PODMAN_CPUS_LABEL = "tensorleap_cpus"
+	podmanSocketDir   = "/run/podman"
 )
 
 // hostFile is one root-owned file and the content it must have.
@@ -64,7 +68,15 @@ func podmanHostFiles(podmanPath string) []hostFile {
 			"[Unit]\nDescription=Start Tensorleap's Podman containers\n" +
 			"Wants=network-online.target\nAfter=network-online.target podman.socket\n\n" +
 			"[Service]\nType=oneshot\nRemainAfterExit=yes\n" +
-			"ExecStart=" + podmanPath + " start --all --filter label=" + podmanClusterLabel + "\n\n" +
+			// Docker creates a missing bind-mount source (e.g. a dataset under /tmp after a reboot); Podman refuses to start
+			"ExecStartPre=-/bin/sh -c \"" + podmanPath + " ps -a -q --filter label=" + podmanClusterLabel + " | while read id; do " +
+			podmanPath + " inspect --format '{{range .Mounts}}{{if eq .Type `bind`}}{{println .Source}}{{end}}{{end}}' $$id; done | " +
+			"while read -r dir; do [ -e \\\"$$dir\\\" ] || mkdir -p \\\"$$dir\\\"; done\"\n" +
+			"ExecStart=" + podmanPath + " start --all --filter label=" + podmanClusterLabel + "\n" +
+			// systemd turns $$ into $; the Go template's raw string needs no quotes inside sh's
+			"ExecStartPost=-/bin/sh -c \"" + podmanPath + " ps --filter label=" + podmanClusterLabel + " --filter label=" + PODMAN_CPUS_LABEL +
+			" --format '{{.ID}} {{index .Labels `" + PODMAN_CPUS_LABEL + "`}}' | while read id cpus; do " +
+			podmanPath + " update --cpus $$cpus $$id; done\"\n\n" +
 			"[Install]\nWantedBy=multi-user.target\n"},
 	}
 }
@@ -81,7 +93,6 @@ func localRegistry(registryPort uint) string {
 // Swapped in tests.
 var (
 	createSharedGroup = ensureSharedGroupExists
-	removeRootFile    = func(path string) error { return runAsRoot("rm", "-f", path) }
 	lookPodman        = func() (string, error) { return exec.LookPath("podman") }
 	writeRootFile     = writeFileAsRoot
 	runSystemctl      = func(args ...string) error { return runAsRoot(append([]string{"systemctl"}, args...)...) }
@@ -144,41 +155,6 @@ func PreparePodmanHost(registryPort uint) error {
 		}
 	}
 	return nil
-}
-
-// PODMAN_RESTART_CPU_DROPIN applies --cpu-limit after the restart service
-// starts the cluster: Podman 4 forgets a container's updated limit on restart.
-const PODMAN_RESTART_CPU_DROPIN = "/etc/systemd/system/" + PODMAN_RESTART_UNIT_NAME + ".d/cpu-limit.conf"
-
-// SetPodmanBootCPULimit makes the restart service limit containerName to cpus
-// CPUs after a reboot, or no longer limit it when cpus is "". It writes as root
-// only when that changes.
-func SetPodmanBootCPULimit(cpus, containerName string) error {
-	if podmanGOOS != "linux" {
-		return nil
-	}
-	podmanPath, err := lookPodman()
-	if err != nil {
-		return nil
-	}
-	if cpus == "" {
-		if _, err := os.Stat(filepath.Join(hostRoot, PODMAN_RESTART_CPU_DROPIN)); err != nil {
-			return nil
-		}
-		if err := removeRootFile(PODMAN_RESTART_CPU_DROPIN); err != nil {
-			return fmt.Errorf("removing %s: %w", PODMAN_RESTART_CPU_DROPIN, err)
-		}
-		return runSystemctl("daemon-reload")
-	}
-	if _, err := strconv.Atoi(cpus); err != nil {
-		return fmt.Errorf("invalid CPU limit %q: %w", cpus, err)
-	}
-	wrote, err := ensureRootFile(hostFile{PODMAN_RESTART_CPU_DROPIN, "# Written by Tensorleap: Podman 4 forgets the CPU limit when a container restarts.\n" +
-		"[Service]\nExecStartPost=-" + podmanPath + " update --cpus " + cpus + " " + containerName + "\n"})
-	if err != nil || !wrote {
-		return err
-	}
-	return runSystemctl("daemon-reload")
 }
 
 // EnsurePodmanInsecureRegistry lets Podman push to the cluster's registry at

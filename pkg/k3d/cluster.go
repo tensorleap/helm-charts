@@ -551,6 +551,13 @@ func createClusterConfig(ctx context.Context, manifest *manifest.InstallationMan
 		log.Infof("GPU request: %s, NVIDIA_VISIBLE_DEVICES: %s", simpleK3dConfig.Options.Runtime.GPURequest, nvidiaVisibleDevices)
 	}
 
+	if cpus := EffectiveCpuLimit(params.CpuLimit); cpus != "" && docker.IsPodman() {
+		// the restart unit applies it again after a reboot (local.PODMAN_CPUS_LABEL)
+		simpleK3dConfig.Options.Runtime.Labels = append(simpleK3dConfig.Options.Runtime.Labels, conf.LabelWithNodeFilters{
+			Label: local.PODMAN_CPUS_LABEL + "=" + cpus, NodeFilters: []string{"server:*"},
+		})
+	}
+
 	if params.TLSPort != nil {
 		simpleK3dConfig.Ports = append(simpleK3dConfig.Ports, conf.PortWithNodeFilters{
 			Port:        fmt.Sprintf("%v:443", *params.TLSPort),
