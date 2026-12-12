@@ -28,6 +28,9 @@ const CLUSTER_NAME = "tensorleap"
 const CONTAINERD_VOLUME_NAME = "tensorleap-containerd-volume"
 const STORAGE_EVICTION_THRESHOLD_GB int64 = 30
 const ESTIMATED_INSTALLATION_SIZE_GB int64 = 30
+
+// K3S_IPTABLES_MODE_ENV picks k3s's iptables mode (legacy or nft) over its detection.
+const K3S_IPTABLES_MODE_ENV = "IPTABLES_MODE"
 const INSTALLATION_STORAGE_BUFFER_GB int64 = 5
 const INSTALLATION_STORAGE_REQUIRED_GB = ESTIMATED_INSTALLATION_SIZE_GB + STORAGE_EVICTION_THRESHOLD_GB + INSTALLATION_STORAGE_BUFFER_GB
 
@@ -546,6 +549,10 @@ func createClusterConfig(ctx context.Context, manifest *manifest.InstallationMan
 		log.Infof("GPU request: %s, NVIDIA_VISIBLE_DEVICES: %s", simpleK3dConfig.Options.Runtime.GPURequest, nvidiaVisibleDevices)
 	}
 
+	if docker.IsPodman() {
+		simpleK3dConfig.Env = append(simpleK3dConfig.Env, podmanNodeEnv()...)
+	}
+
 	if cpus := EffectiveCpuLimit(params.CpuLimit); cpus != "" && docker.IsPodman() {
 		// the restart unit applies it again after a reboot (local.PODMAN_CPUS_LABEL)
 		simpleK3dConfig.Options.Runtime.Labels = append(simpleK3dConfig.Options.Runtime.Labels, conf.LabelWithNodeFilters{
@@ -745,4 +752,13 @@ func gpuRequest(devices string, podman bool) string {
 		ids[i] = local.NVIDIA_CDI_KIND + "=" + strings.TrimSpace(id)
 	}
 	return `driver=cdi,"device=` + strings.Join(ids, ",") + `"`
+}
+
+// podmanNodeEnv tells k3s, in the node, to use iptables' nftables mode. Its
+// detection falls back to legacy mode in the Ubuntu-based GPU node under
+// Podman (it sees no Docker marker), and hosts that only run Podman, such as
+// RHEL 9, have no legacy tables. The rules live in the node's own network
+// namespace, so the host's mode does not matter.
+func podmanNodeEnv() []conf.EnvVarWithNodeFilters {
+	return []conf.EnvVarWithNodeFilters{{EnvVar: K3S_IPTABLES_MODE_ENV + "=nft", NodeFilters: []string{"server:*"}}}
 }

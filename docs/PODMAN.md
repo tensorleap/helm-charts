@@ -29,15 +29,19 @@ To move an install to the other engine, uninstall it first: `install
 ## Requirements
 
 - Linux (Podman is not supported on macOS; use Docker Desktop there).
-- Podman 4 or later, running as root, with its API socket:
-  `sudo systemctl enable --now podman.socket`.
+- Podman 4 or later, running as root. The installer starts its API socket
+  (`podman.socket`), which Podman installs turned off.
 - The same CPU, memory and disk as with Docker. The installer measures them
   through Podman.
 
 Not supported yet, pending feasibility tests:
 
 - **GPUs on Podman.** A Podman install is a CPU install: `--gpus` and
-  `--gpu-devices` are refused. Install with Docker for GPUs.
+  `--gpu-devices` are refused. Install with Docker for GPUs. To try GPUs on
+  Podman, set `TL_EXPERIMENTAL_PODMAN_GPU=true`: the cluster gets the GPUs
+  through CDI, which needs the NVIDIA Container Toolkit and its CDI spec
+  (`sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`, or the
+  toolkit's `nvidia-cdi-refresh` service).
 - **Rootless Podman.** The installer refuses a rootless Podman socket.
 
 ## What the installer sets up on the host
@@ -75,8 +79,9 @@ Podman, imports the cluster's bootstrap images, and pushes the rest into the
 cluster's registry, as on Docker.
 
 Unlike Docker, Podman's API copies a whole image archive to a temporary file
-before it loads or sends it. Loading the airgap file needs about twice its size
-free next to Podman's images, on top of the images themselves. `leap server pack`
+before it loads or sends it, and decompresses it to another one. Loading the
+airgap file needs about three times its size free next to Podman's images, on
+top of the images themselves (an 18 GB file used 54 GB of temporary space). `leap server pack`
 on Podman needs free space for the uncompressed images in the Podman service's
 `TMPDIR` (`/tmp` unless `leap server prepare` or an install set it), besides the
 output file.
