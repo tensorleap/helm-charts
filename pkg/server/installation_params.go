@@ -560,6 +560,13 @@ var checkNvidiaGPU = local.CheckNvidiaGPU
 // checkDockerNvidia2Driver says whether the engine lists an NVIDIA runtime; it
 // only warns, so a slow answer must not hold up the install.
 var checkDockerNvidia2Driver = func() (bool, error) {
+	if docker.IsPodman() {
+		hasSpec := local.HasNvidiaCDISpec()
+		if !hasSpec {
+			log.Warn("No CDI spec names the NVIDIA GPUs, so Podman can't give them to Tensorleap. Write it: sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml")
+		}
+		return hasSpec, nil
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), docker.PREFLIGHT_PING_TIMEOUT)
 	defer cancel()
 	hasNvidia, err := docker.HasNvidiaRuntime(ctx)

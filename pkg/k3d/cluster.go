@@ -532,17 +532,12 @@ func createClusterConfig(ctx context.Context, manifest *manifest.InstallationMan
 		},
 	}
 	if params.WithGpu {
-		var nvidiaVisibleDevices string
-		// Only use specific device mode if GpuDevices contains UUIDs (not old-style indexes)
+		// "all" for a count of GPUs or old-style indexes; specific devices only by UUID
+		nvidiaVisibleDevices := "all"
 		if params.GpuDevices != "" && params.GpuDevices != "all" && isGpuDevicesUUIDs(params.GpuDevices) {
-			// User selected specific GPU devices by their UUIDs
-			simpleK3dConfig.Options.Runtime.GPURequest = fmt.Sprintf("device=%s", params.GpuDevices)
 			nvidiaVisibleDevices = params.GpuDevices
-		} else {
-			// User selected "all", a count of GPUs, or has old-style indexes - use all available
-			simpleK3dConfig.Options.Runtime.GPURequest = "all"
-			nvidiaVisibleDevices = "all"
 		}
+		simpleK3dConfig.Options.Runtime.GPURequest = gpuRequest(nvidiaVisibleDevices, docker.IsPodman())
 		// Set NVIDIA_VISIBLE_DEVICES env var inside the k3d node container
 		simpleK3dConfig.Env = append(simpleK3dConfig.Env, conf.EnvVarWithNodeFilters{
 			EnvVar:      fmt.Sprintf("NVIDIA_VISIBLE_DEVICES=%s", nvidiaVisibleDevices),
@@ -732,4 +727,22 @@ func isGpuDevicesUUIDs(gpuDevices string) bool {
 		}
 	}
 	return true
+}
+
+// gpuRequest is k3d's --gpus value for devices ("all" or GPU UUIDs, comma
+// separated). Podman's Docker API ignores the NVIDIA request Docker's --gpus
+// makes, and honors a CDI request (Docker 25's form) for the CDI spec that
+// nvidia-ctk writes. A device list is quoted: --gpus is a CSV line.
+func gpuRequest(devices string, podman bool) string {
+	if !podman {
+		if devices == "all" {
+			return "all"
+		}
+		return `"device=` + devices + `"`
+	}
+	ids := strings.Split(devices, ",")
+	for i, id := range ids {
+		ids[i] = local.NVIDIA_CDI_KIND + "=" + strings.TrimSpace(id)
+	}
+	return `driver=cdi,"device=` + strings.Join(ids, ",") + `"`
 }

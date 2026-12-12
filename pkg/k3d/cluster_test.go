@@ -3,7 +3,10 @@ package k3d
 import (
 	"testing"
 
+	dockeropts "github.com/docker/cli/opts"
+	"github.com/docker/docker/api/types/container"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFilterMissingImages(t *testing.T) {
@@ -73,6 +76,33 @@ docker.io/rancher/klipper-helm:v0.7.7-build20230403     application/vnd.oci.imag
 		t.Run(tt.name, func(t *testing.T) {
 			got := filterMissingImages(tt.listing, tt.images)
 			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+// k3d hands --gpus to Docker's own parser; Podman needs a CDI request.
+func TestGpuRequest(t *testing.T) {
+	cases := []struct {
+		name    string
+		devices string
+		podman  bool
+		want    container.DeviceRequest
+	}{
+		{name: "docker, all", devices: "all", want: container.DeviceRequest{Count: -1, Capabilities: [][]string{{"gpu"}}}},
+		{name: "docker, two GPUs", devices: "GPU-a,GPU-b", want: container.DeviceRequest{DeviceIDs: []string{"GPU-a", "GPU-b"}, Capabilities: [][]string{{"gpu"}}}},
+		{name: "podman, all", devices: "all", podman: true,
+			want: container.DeviceRequest{Driver: "cdi", DeviceIDs: []string{"nvidia.com/gpu=all"}, Capabilities: [][]string{{"gpu"}}}},
+		{name: "podman, two GPUs", devices: "GPU-a,GPU-b", podman: true,
+			want: container.DeviceRequest{Driver: "cdi", DeviceIDs: []string{"nvidia.com/gpu=GPU-a", "nvidia.com/gpu=GPU-b"}, Capabilities: [][]string{{"gpu"}}}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var gpus dockeropts.GpuOpts
+			require.NoError(t, gpus.Set(gpuRequest(c.devices, c.podman)))
+			got := gpus.Value()
+			require.Len(t, got, 1)
+			got[0].Options = nil
+			assert.Equal(t, c.want, got[0])
 		})
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 
@@ -43,6 +44,8 @@ const (
 	// applies it again.
 	PODMAN_CPUS_LABEL = "tensorleap_cpus"
 	podmanSocketDir   = "/run/podman"
+	// NVIDIA_CDI_KIND names NVIDIA GPUs in the CDI spec nvidia-ctk writes.
+	NVIDIA_CDI_KIND = "nvidia.com/gpu"
 	// PODMAN_DEFAULT_GRAPH_ROOT is rootful Podman's image store when storage.conf sets none.
 	PODMAN_DEFAULT_GRAPH_ROOT = "/var/lib/containers/storage"
 )
@@ -295,4 +298,23 @@ func podmanGraphRoot() string {
 		}
 	}
 	return PODMAN_DEFAULT_GRAPH_ROOT
+}
+
+// HasNvidiaCDISpec says whether a CDI spec names NVIDIA GPUs, which Podman
+// needs to give a container a GPU: nvidia-ctk writes it (nvidia-ctk cdi
+// generate, or the toolkit's nvidia-cdi-refresh service).
+func HasNvidiaCDISpec() bool {
+	for _, dir := range []string{"/etc/cdi", "/var/run/cdi"} {
+		specs, _ := filepath.Glob(filepath.Join(hostRoot, dir, "*"))
+		for _, spec := range specs {
+			if ext := filepath.Ext(spec); ext != ".yaml" && ext != ".json" {
+				continue
+			}
+			content, err := os.ReadFile(spec)
+			if err == nil && strings.Contains(string(content), NVIDIA_CDI_KIND) {
+				return true
+			}
+		}
+	}
+	return false
 }
