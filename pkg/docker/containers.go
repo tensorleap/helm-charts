@@ -9,11 +9,14 @@ import (
 	"net/http"
 	neturl "net/url"
 	"strings"
+	"time"
 
 	"github.com/distribution/reference"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/pkg/stdcopy"
+
+	"github.com/tensorleap/helm-charts/pkg/log"
 )
 
 // ExecError is a command that ran in a container and exited non-zero.
@@ -223,15 +226,32 @@ func PullImage(ctx context.Context, imageName string) error {
 		return err
 	}
 	defer func() { _ = cli.Close() }()
-	stream, err := cli.ImagePull(ctx, imageName, image.PullOptions{})
+	// like PullDockerImages: public ECR answers bursts of anonymous pulls with "toomanyrequests"
+	for attempt := 1; ; attempt++ {
+		err = pullOnce(ctx, cli, imageName)
+		if err == nil || attempt == maxRetries {
+			break
+		}
+		log.Printf("Failed to pull image: %s (attempt %d/%d), error: %v\n", imageName, attempt, maxRetries, err)
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("pulling %s: %w", imageName, ctx.Err())
+		case <-time.After(retryDelay):
+		}
+	}
 	if err != nil {
 		return fmt.Errorf("pulling %s: %w", imageName, err)
 	}
-	defer stream.Close()
-	if err := pullStreamError(stream); err != nil {
-		return fmt.Errorf("pulling %s: %w", imageName, err)
-	}
 	return nil
+}
+
+func pullOnce(ctx context.Context, cli Client, imageName string) error {
+	stream, err := cli.ImagePull(ctx, imageName, image.PullOptions{})
+	if err != nil {
+		return err
+	}
+	defer stream.Close()
+	return pullStreamError(stream)
 }
 
 // HasNvidiaRuntime reports whether the engine lists an NVIDIA runtime, which

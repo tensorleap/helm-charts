@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/docker/docker/client"
@@ -56,5 +57,29 @@ func TestTagImageOnPodmanSendsTheFullName(t *testing.T) {
 	}
 	if gotPath != "/v4.0.0/libpod/images/"+source+"/tag" || gotRepo != "docker.io/rancher/mirrored-pause" || gotTag != "3.6" {
 		t.Errorf("POST %s repo=%s tag=%s", gotPath, gotRepo, gotTag)
+	}
+}
+
+// Public ECR answers bursts of anonymous pulls with "toomanyrequests", in the pull's stream.
+func TestPullImageTriesAgain(t *testing.T) {
+	prevDelay := retryDelay
+	retryDelay = 0
+	t.Cleanup(func() { retryDelay = prevDelay })
+	pulls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/images/create") {
+			if pulls++; pulls == 1 {
+				_, _ = w.Write([]byte(`{"error":"toomanyrequests: Rate exceeded"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"status":"Downloaded newer image"}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	SelectEngine(Choice{Engine: EngineDocker, Host: "tcp://" + strings.TrimPrefix(srv.URL, "http://")}, nil)
+	t.Cleanup(ResetEngine)
+
+	if err := PullImage(context.Background(), "public.ecr.aws/docker/library/alpine:3.18.3"); err != nil || pulls != 2 {
+		t.Errorf("PullImage: %v after %d pulls", err, pulls)
 	}
 }
