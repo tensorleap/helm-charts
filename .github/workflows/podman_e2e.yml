@@ -65,6 +65,9 @@ jobs:
           test "$(stat -c %G /run/podman/podman.sock)" = tensorleap
           # Podman 4 applies the limit to the cgroup without showing it in inspect
           test "$(sudo podman exec "$NODE" cat /sys/fs/cgroup/cpu.max)" = "200000 100000"
+          test "$(sudo podman inspect "$NODE" --format '{{index .Config.Labels "tensorleap_cpus"}}')" = 2
+          # journald's reader fails in Podman 4; the API service logs to files
+          test "$(sudo podman inspect "$NODE" --format '{{.HostConfig.LogConfig.Type}}')" = k8s-file
           sudo podman exec "$NODE" cat /tmp/tl-dataset/hello.txt | grep -q hello-podman
           curl -fsS -o /dev/null --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:4589/
           $TL tools k3d cluster list | grep tensorleap
@@ -91,6 +94,8 @@ jobs:
           $TL run
           scripts/e2e-wait-pods.sh "$TL"
           curl -fsS -o /dev/null --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:4589/
+          # Podman 4 forgets an updated limit on restart; run applies it again
+          test "$(sudo podman exec "$NODE" cat /sys/fs/cgroup/cpu.max)" = "200000 100000"
           echo "✅ stop and run"
 
       - name: Restart after a reboot
@@ -99,10 +104,13 @@ jobs:
           systemctl is-enabled tensorleap-podman-restart.service
           # what a reboot does: every container is down, then the unit runs
           sudo podman stop --all --time 30
+          # a reboot clears /tmp: the unit creates a missing bind-mount source, as Docker does
+          rm -rf /tmp/tl-dataset
           sudo systemctl restart tensorleap-podman-restart.service
           scripts/e2e-wait-pods.sh "$TL"
           curl -fsS -o /dev/null --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:4589/
-          echo "✅ The restart unit brought the cluster back"
+          test "$(sudo podman exec "$NODE" cat /sys/fs/cgroup/cpu.max)" = "200000 100000"
+          echo "✅ The restart unit brought the cluster back with its CPU limit"
 
       - name: Upgrade keeps Podman
         run: |

@@ -51,7 +51,7 @@ need no sudo):
 | `/etc/systemd/system/podman.socket.d/tensorleap.conf` | Lets the `tensorleap` group use Podman's socket (`SocketGroup=tensorleap`, `SocketMode=0660`), as the `docker` group does for Docker. Podman's own tmpfiles rule makes `/run/podman` root-only at every boot, so the drop-in also opens that directory to the group (`0750`) when the socket starts. |
 | `/etc/systemd/system/podman.service.d/tensorleap.conf` | Sets `TMPDIR=/var/tmp`: Podman buffers image loads (airgap) in `TMPDIR`, often a small tmpfs. Points the service at the file below with `CONTAINERS_CONF_OVERRIDE`. |
 | `/etc/containers/tensorleap-api-service.conf` | Used only by the API service: container logs (`k8s-file`, 100 MB cap) and events in files, as Docker does, not journald. Podman 4's journald reader can fail with "unable to open a handle to the library", which ends the log stream k3d reads to see the node start. The `podman` command keeps the host's settings. |
-| `/etc/systemd/system/tensorleap-podman-restart.service` | Starts the cluster's containers after a reboot: Podman has no daemon to do it. A reboot also starts a cluster that `leap server stop` stopped. |
+| `/etc/systemd/system/tensorleap-podman-restart.service` | Starts the cluster's containers after a reboot: Podman has no daemon to do it. A reboot also starts a cluster that `leap server stop` stopped. It applies the CPU limit again, and creates a missing bind-mount source (a dataset under `/tmp`, say) as Docker does: Podman won't start the container without it. |
 | `/etc/containers/registries.conf.d/tensorleap.conf` | Lets Podman push airgap images to the cluster's registry at `127.0.0.1:<registry-port>` over plain HTTP. Written for the default port 5699, and again at an airgap install with another `--registry-port`. Not written when your own `registries.conf` already allows it. |
 
 The installer adds local users to the `tensorleap` group, as it does for the
@@ -63,6 +63,10 @@ data dir (see [MULTI-USER.md](../MULTI-USER.md)).
 update a running container, so on Podman the installer uses Podman's own update
 endpoint (what `podman update` does). Podman 4 then shows the limit in the
 container's cgroup (`cpu.max`) but not in `podman inspect`'s `NanoCpus`.
+
+Podman 4 also forgets an updated limit when the container restarts; Docker
+keeps it. So the node container carries its limit in a `tensorleap_cpus` label:
+`leap server run` applies it again, and so does the restart unit after a reboot.
 
 ## Airgap
 
