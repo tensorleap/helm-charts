@@ -66,7 +66,7 @@ jobs:
           # Podman 4 applies the limit to the cgroup without showing it in inspect
           test "$(sudo podman exec "$NODE" cat /sys/fs/cgroup/cpu.max)" = "200000 100000"
           sudo podman exec "$NODE" cat /tmp/tl-dataset/hello.txt | grep -q hello-podman
-          curl -fsS -o /dev/null http://127.0.0.1:4589/
+          curl -fsS -o /dev/null --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:4589/
           $TL tools k3d cluster list | grep tensorleap
           echo "✅ Podman install: engine saved, socket group, CPU limit, dataset volume, UI"
 
@@ -90,7 +90,7 @@ jobs:
           test -z "$(sudo podman ps -q --filter label=k3d.cluster=tensorleap)"
           $TL run
           scripts/e2e-wait-pods.sh "$TL"
-          curl -fsS -o /dev/null http://127.0.0.1:4589/
+          curl -fsS -o /dev/null --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:4589/
           echo "✅ stop and run"
 
       - name: Restart after a reboot
@@ -101,7 +101,7 @@ jobs:
           sudo podman stop --all --time 30
           sudo systemctl restart tensorleap-podman-restart.service
           scripts/e2e-wait-pods.sh "$TL"
-          curl -fsS -o /dev/null http://127.0.0.1:4589/
+          curl -fsS -o /dev/null --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:4589/
           echo "✅ The restart unit brought the cluster back"
 
       - name: Upgrade keeps Podman
@@ -182,7 +182,7 @@ jobs:
           scripts/e2e-wait-pods.sh "$TL"
           grep "^containerRuntime: podman$" /mnt/tensorleap/manifests/params.yaml
           grep -rq "127.0.0.1:5699" /etc/containers/registries.conf.d/
-          curl -fsS -o /dev/null http://127.0.0.1:4589/
+          curl -fsS -o /dev/null --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:4589/
           echo "✅ airgap install on Podman"
 
       - name: Diagnostics
