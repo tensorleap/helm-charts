@@ -62,7 +62,8 @@ jobs:
           ! command -v docker
           grep "^containerRuntime: podman$" "$PARAMS"
           grep "^containerHost: unix:///run/podman/podman.sock$" "$PARAMS"
-          test "$(stat -c %G /run/podman/podman.sock)" = tensorleap
+          test "$(sudo stat -c %G /run/podman/podman.sock)" = tensorleap  # this shell predates the group
+          test "$(sudo stat -c %G:%a /run/podman)" = tensorleap:750
           # Podman 4 applies the limit to the cgroup without showing it in inspect
           test "$(sudo podman exec "$NODE" cat /sys/fs/cgroup/cpu.max)" = "200000 100000"
           test "$(sudo podman inspect "$NODE" --format '{{index .Config.Labels "tensorleap_cpus"}}')" = 2
