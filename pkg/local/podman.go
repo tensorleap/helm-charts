@@ -27,6 +27,11 @@ const (
 	// Podman has no daemon to bring k3d's unless-stopped containers back after a reboot.
 	PODMAN_RESTART_UNIT_NAME = "tensorleap-podman-restart.service"
 	PODMAN_RESTART_UNIT      = "/etc/systemd/system/" + PODMAN_RESTART_UNIT_NAME
+	// The API service keeps container logs and events in files, like Docker,
+	// instead of journald: Podman 4's journald reader can fail ("unable to open a
+	// handle to the library"), which ends the log stream k3d reads to see the node
+	// start, and k3s floods the journal. The podman command keeps the host's settings.
+	PODMAN_SERVICE_CONTAINERS_CONF = "/etc/containers/tensorleap-api-service.conf"
 	// The airgap install pushes into the cluster's Zot over plain HTTP.
 	PODMAN_REGISTRIES_DROPIN = "/etc/containers/registries.conf.d/tensorleap.conf"
 
@@ -49,8 +54,12 @@ func podmanHostFiles(podmanPath string) []hostFile {
 			// Podman's tmpfiles rule makes the socket's directory root-only (0700) at every boot
 			"ExecStartPost=/usr/bin/chgrp " + SHARED_GROUP_NAME + " " + podmanSocketDir + "\n" +
 			"ExecStartPost=/usr/bin/chmod 0750 " + podmanSocketDir + "\n"},
+		{PODMAN_SERVICE_CONTAINERS_CONF, "# Written by Tensorleap: used only by the Podman API service (podman.service).\n" +
+			"[containers]\nlog_driver = \"k8s-file\"\nlog_size_max = 104857600\n\n" +
+			"[engine]\nevents_logger = \"file\"\n"},
 		{PODMAN_SERVICE_DROPIN, "# Written by Tensorleap: image loads buffer in TMPDIR; keep them off a small /tmp.\n" +
-			"[Service]\nEnvironment=TMPDIR=/var/tmp\n"},
+			"[Service]\nEnvironment=TMPDIR=/var/tmp\n" +
+			"Environment=CONTAINERS_CONF_OVERRIDE=" + PODMAN_SERVICE_CONTAINERS_CONF + "\n"},
 		{PODMAN_RESTART_UNIT, "# Written by Tensorleap: Podman has no daemon to restart the cluster after a reboot.\n" +
 			"[Unit]\nDescription=Start Tensorleap's Podman containers\n" +
 			"Wants=network-online.target\nAfter=network-online.target podman.socket\n\n" +
@@ -112,6 +121,9 @@ func PreparePodmanHost(registryPort uint) error {
 			return err
 		}
 		// a running Podman service reads it on its next start
+		changed[PODMAN_SERVICE_DROPIN] = true
+	}
+	if changed[PODMAN_SERVICE_CONTAINERS_CONF] {
 		changed[PODMAN_SERVICE_DROPIN] = true
 	}
 	if !changed[PODMAN_SOCKET_DROPIN] && !changed[PODMAN_SERVICE_DROPIN] && !changed[PODMAN_RESTART_UNIT] {

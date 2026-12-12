@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/BurntSushi/toml"
 )
 
 // stubPodmanHost makes host files live under a temp dir and records systemctl calls.
@@ -69,7 +71,20 @@ func TestPreparePodmanHost(t *testing.T) {
 		if err != nil || !strings.Contains(string(unit), "ExecStart=/usr/bin/podman start --all --filter label=k3d.cluster=tensorleap") {
 			t.Errorf("restart unit = %q, %v", unit, err)
 		}
-		for _, want := range [][]string{{"daemon-reload"}, {"enable", "--now", "podman.socket"}, {"restart", "podman.socket"}, {"enable", PODMAN_RESTART_UNIT_NAME}} {
+		// Podman 4's journald log reader can fail, and k3d reads the node's logs to see it start
+		var conf struct {
+			Containers struct{ Log_driver string }
+			Engine     struct{ Events_logger string }
+		}
+		if _, err := toml.DecodeFile(filepath.Join(root, PODMAN_SERVICE_CONTAINERS_CONF), &conf); err != nil ||
+			conf.Containers.Log_driver != "k8s-file" || conf.Engine.Events_logger != "file" {
+			t.Errorf("API service containers.conf: %+v, %v", conf, err)
+		}
+		service, err := os.ReadFile(filepath.Join(root, PODMAN_SERVICE_DROPIN))
+		if err != nil || !strings.Contains(string(service), "Environment=CONTAINERS_CONF_OVERRIDE="+PODMAN_SERVICE_CONTAINERS_CONF) {
+			t.Errorf("service drop-in = %q, %v", service, err)
+		}
+		for _, want := range [][]string{{"daemon-reload"}, {"enable", "--now", "podman.socket"}, {"restart", "podman.socket"}, {"try-restart", "podman.service"}, {"enable", PODMAN_RESTART_UNIT_NAME}} {
 			if !slices.ContainsFunc(*calls, func(c []string) bool { return slices.Equal(c, want) }) {
 				t.Errorf("systemctl %v not run; ran %v", want, *calls)
 			}
