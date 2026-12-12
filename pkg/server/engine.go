@@ -76,15 +76,17 @@ func selectContainerEngine(ctx context.Context, requested string) error {
 }
 
 // PrepareEngineHost sets up the host for the chosen engine. Docker needs
-// nothing; Podman needs root-owned files (see local.PreparePodmanHost).
-func PrepareEngineHost() error {
+// nothing; Podman needs root-owned files (see local.PreparePodmanHost). Podman
+// was chosen only if this user reached its socket, so failing to update those
+// files (no sudo, after a newer leap changed them) is a warning.
+func PrepareEngineHost() {
 	if !docker.IsPodman() {
-		return nil
+		return
 	}
 	if err := preparePodmanHost(DefaultRegistryPort); err != nil {
-		return fmt.Errorf("preparing this host for Podman (or run `sudo leap server prepare`): %w", err)
+		log.Warnf("Could not update this host's Podman setup (%v). Podman works, so this goes on; "+
+			"an admin can apply the update with: sudo leap server prepare", err)
 	}
-	return nil
 }
 
 // ReapplyCPULimit limits the cluster to the install's --cpu-limit again after
@@ -109,17 +111,21 @@ func CheckContainerEngine(ctx context.Context) error {
 	})
 }
 
-// withPodmanAccess runs choose, and when it fails only because this user may
-// not open Podman's socket (a fresh host, no `leap server prepare`), gives the
-// tensorleap group the socket, activates the group (re-running this command
-// under sg when the user just joined it, as for the data dir), and runs choose
-// again.
+// withPodmanAccess runs choose, and when it fails only because Podman's socket
+// is off (as Podman installs) or this user may not open it (a fresh host, no
+// `leap server prepare`), starts the socket, gives the tensorleap group access,
+// activates the group (re-running this command under sg when the user just
+// joined it, as for the data dir), and runs choose again.
 func withPodmanAccess(choose func() error) error {
 	err := choose()
-	if !errors.Is(err, docker.ErrPodmanNoPermission) {
+	switch {
+	case errors.Is(err, docker.ErrPodmanNoPermission):
+		log.Info("Giving the tensorleap group access to Podman (you may be asked to enter the root user password)")
+	case errors.Is(err, docker.ErrPodmanNotRunning):
+		log.Info("Starting Podman's socket (you may be asked to enter the root user password)")
+	default:
 		return err
 	}
-	log.Info("Giving the tensorleap group access to Podman (you may be asked to enter the root user password)")
 	if prepErr := preparePodmanHost(DefaultRegistryPort); prepErr != nil {
 		log.Warnf("Could not prepare this host for Podman: %v", prepErr)
 		return err

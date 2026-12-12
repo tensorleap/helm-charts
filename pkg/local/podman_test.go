@@ -16,7 +16,8 @@ func stubPodmanHost(t *testing.T, podmanInstalled bool) (root string, systemctl 
 	t.Helper()
 	root = t.TempDir()
 	calls := [][]string{}
-	prev := []any{lookPodman, writeRootFile, runSystemctl, podmanGOOS, hostRoot, createSharedGroup}
+	prev := []any{lookPodman, writeRootFile, runSystemctl, podmanGOOS, hostRoot, createSharedGroup, podmanSocketActive}
+	socketActive := false
 	lookPodman = func() (string, error) {
 		if !podmanInstalled {
 			return "", errors.New("not found")
@@ -30,7 +31,14 @@ func stubPodmanHost(t *testing.T, podmanInstalled bool) (root string, systemctl 
 		}
 		return os.WriteFile(full, []byte(content), 0o644)
 	}
-	runSystemctl = func(args ...string) error { calls = append(calls, args); return nil }
+	runSystemctl = func(args ...string) error {
+		calls = append(calls, args)
+		if slices.Equal(args, []string{"enable", "--now", "podman.socket"}) {
+			socketActive = true
+		}
+		return nil
+	}
+	podmanSocketActive = func() bool { return socketActive }
 	podmanGOOS, hostRoot = "linux", root
 	createSharedGroup = func() (int, error) { return 990, nil }
 	t.Cleanup(func() {
@@ -39,6 +47,7 @@ func stubPodmanHost(t *testing.T, podmanInstalled bool) (root string, systemctl 
 		runSystemctl = prev[2].(func(...string) error)
 		podmanGOOS, hostRoot = prev[3].(string), prev[4].(string)
 		createSharedGroup = prev[5].(func() (int, error))
+		podmanSocketActive = prev[6].(func() bool)
 	})
 	return root, &calls
 }
@@ -99,6 +108,15 @@ func TestPreparePodmanHost(t *testing.T) {
 		}
 		if len(*calls) != 0 {
 			t.Errorf("ran systemctl %v with nothing changed", *calls)
+		}
+
+		// an admin stopped the socket: start it again, rewriting nothing
+		podmanSocketActive = func() bool { return false }
+		if err := PreparePodmanHost(5699); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(*calls, func(c []string) bool { return slices.Equal(c, []string{"enable", "--now", "podman.socket"}) }) {
+			t.Errorf("socket not started; ran systemctl %v", *calls)
 		}
 	})
 }

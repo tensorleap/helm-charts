@@ -100,8 +100,10 @@ var (
 	lookPodman        = func() (string, error) { return exec.LookPath("podman") }
 	writeRootFile     = writeFileAsRoot
 	runSystemctl      = func(args ...string) error { return runAsRoot(append([]string{"systemctl"}, args...)...) }
-	podmanGOOS        = runtime.GOOS
-	hostRoot          = "" // tests read host files under a temp dir
+	// podmanSocketActive needs no root: an install after prepare must not ask for sudo
+	podmanSocketActive = func() bool { return exec.Command("systemctl", "is-active", "--quiet", "podman.socket").Run() == nil }
+	podmanGOOS         = runtime.GOOS
+	hostRoot           = "" // tests read host files under a temp dir
 )
 
 // PreparePodmanHost sets up a Linux host for Tensorleap on rootful Podman: the
@@ -141,7 +143,8 @@ func PreparePodmanHost(registryPort uint) error {
 	if changed[PODMAN_SERVICE_CONTAINERS_CONF] {
 		changed[PODMAN_SERVICE_DROPIN] = true
 	}
-	if !changed[PODMAN_SOCKET_DROPIN] && !changed[PODMAN_SERVICE_DROPIN] && !changed[PODMAN_RESTART_UNIT] {
+	// Podman installs with its socket off; an admin may also have stopped it
+	if !changed[PODMAN_SOCKET_DROPIN] && !changed[PODMAN_SERVICE_DROPIN] && !changed[PODMAN_RESTART_UNIT] && podmanSocketActive() {
 		return nil
 	}
 	steps := [][]string{{"daemon-reload"}, {"enable", "--now", "podman.socket"}}

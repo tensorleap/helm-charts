@@ -154,7 +154,8 @@ var checkContainerEngine = func(ctx context.Context, requested string) error {
 	if err := engineAdvice(server.SelectContainerEngine(ctx, requested)); err != nil {
 		return err
 	}
-	return server.PrepareEngineHost()
+	server.PrepareEngineHost()
+	return nil
 }
 
 // checkInstalledContainerEngine makes upgrade use the install's engine.
@@ -162,7 +163,8 @@ var checkInstalledContainerEngine = func(ctx context.Context) error {
 	if err := engineAdvice(server.CheckContainerEngine(ctx)); err != nil {
 		return err
 	}
-	return server.PrepareEngineHost()
+	server.PrepareEngineHost()
+	return nil
 }
 
 // engineAdvice prints a *docker.NotReadyError as a warning and drops it; any

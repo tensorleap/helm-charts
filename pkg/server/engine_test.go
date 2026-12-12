@@ -150,6 +150,20 @@ func TestWithPodmanAccess(t *testing.T) {
 		assert.Equal(t, 2, tries)
 	})
 
+	t.Run("starts a socket that is off", func(t *testing.T) {
+		prepared, tries := false, 0
+		preparePodmanHost = func(uint) error { prepared = true; return nil }
+		activateSharedGroup = func() error { return nil }
+		err := withPodmanAccess(func() error {
+			if tries++; tries == 1 {
+				return docker.ErrPodmanNotRunning
+			}
+			return nil
+		})
+		require.NoError(t, err)
+		assert.True(t, prepared)
+	})
+
 	t.Run("other errors are not repaired", func(t *testing.T) {
 		preparePodmanHost = func(uint) error { t.Error("prepared the host for a non-permission error"); return nil }
 		assert.ErrorIs(t, withPodmanAccess(func() error { return docker.ErrNoEngine }), docker.ErrNoEngine)
@@ -159,4 +173,16 @@ func TestWithPodmanAccess(t *testing.T) {
 		preparePodmanHost = func(uint) error { return errors.New("no sudo") }
 		assert.ErrorIs(t, withPodmanAccess(func() error { return docker.ErrPodmanNoPermission }), docker.ErrPodmanNoPermission)
 	})
+}
+
+// A newer leap may change Podman's root-owned files; a user without sudo keeps
+// installing while Podman works for them.
+func TestPrepareEngineHostWithoutSudo(t *testing.T) {
+	prevPrep := preparePodmanHost
+	t.Cleanup(func() { preparePodmanHost = prevPrep; docker.ResetEngine() })
+	prepared := false
+	preparePodmanHost = func(uint) error { prepared = true; return local.ErrSudoNeedsTerminal }
+	docker.SelectEngine(docker.Choice{Engine: docker.EnginePodman, Host: "unix:///run/podman/podman.sock"}, nil)
+	PrepareEngineHost()
+	assert.True(t, prepared)
 }
