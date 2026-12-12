@@ -34,3 +34,27 @@ func TestSetPodmanContainerCPUs(t *testing.T) {
 		t.Errorf("cpu = %v, want quota 200000 per period 100000", cpu)
 	}
 }
+
+// Docker's client sends rancher/x for docker.io/rancher/x; Podman 4 answers 201 to that without tagging.
+func TestTagImageOnPodmanSendsTheFullName(t *testing.T) {
+	var gotPath, gotRepo, gotTag string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotRepo, gotTag = r.URL.Path, r.URL.Query().Get("repo"), r.URL.Query().Get("tag")
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer srv.Close()
+	cli, err := client.NewClientWithOpts(client.WithHost("tcp://"+srv.Listener.Addr().String()), client.WithHTTPClient(srv.Client()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	SelectEngine(Choice{Engine: EnginePodman, Host: "tcp://" + srv.Listener.Addr().String()}, nil)
+	t.Cleanup(ResetEngine)
+
+	source := "public.ecr.aws/tensorleap/mirror/docker.io/rancher/mirrored-pause:3.6"
+	if err := TagImage(context.Background(), cli, source, "rancher/mirrored-pause:3.6"); err != nil {
+		t.Fatal(err)
+	}
+	if gotPath != "/v4.0.0/libpod/images/"+source+"/tag" || gotRepo != "docker.io/rancher/mirrored-pause" || gotTag != "3.6" {
+		t.Errorf("POST %s repo=%s tag=%s", gotPath, gotRepo, gotTag)
+	}
+}

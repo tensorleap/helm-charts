@@ -10,6 +10,7 @@ import (
 	neturl "net/url"
 	"strings"
 
+	"github.com/distribution/reference"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/pkg/stdcopy"
@@ -111,20 +112,53 @@ func setPodmanContainerCPUs(ctx context.Context, cli Client, containerID string,
 	if err != nil {
 		return err
 	}
-	url := podmanAPIBase(cli.DaemonHost()) + "/v4.0.0/libpod/containers/" + neturl.PathEscape(containerID) + "/update"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err := podmanPost(ctx, cli, "/containers/"+neturl.PathEscape(containerID)+"/update", body); err != nil {
+		return fmt.Errorf("limiting container %s to %d CPUs: %w", containerID, cpus, err)
+	}
+	return nil
+}
+
+// TagImage tags source as target. For a Docker Hub name Docker's client sends
+// the short form (rancher/x), which Podman 4 answers with 201 without tagging,
+// so on Podman the full name goes to Podman's own endpoint.
+func TagImage(ctx context.Context, cli Client, source, target string) error {
+	if !IsPodman() {
+		return cli.ImageTag(ctx, source, target)
+	}
+	ref, err := reference.ParseNormalizedNamed(target)
+	if err != nil {
+		return fmt.Errorf("tagging %s as %s: %w", source, target, err)
+	}
+	ref = reference.TagNameOnly(ref)
+	query := neturl.Values{"repo": {ref.Name()}}
+	if tagged, ok := ref.(reference.Tagged); ok {
+		query.Set("tag", tagged.Tag())
+	}
+	// image names are path-safe; Podman's route takes the slashes as they are
+	if err := podmanPost(ctx, cli, "/images/"+source+"/tag?"+query.Encode(), nil); err != nil {
+		return fmt.Errorf("tagging %s as %s: %w", source, target, err)
+	}
+	return nil
+}
+
+// podmanPost sends a request to Podman's own (libpod) API, for what its
+// Docker-compatible API lacks.
+func podmanPost(ctx context.Context, cli Client, path string, body []byte) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, podmanAPIBase(cli.DaemonHost())+"/v4.0.0/libpod"+path, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := cli.HTTPClient().Do(req)
 	if err != nil {
-		return fmt.Errorf("limiting container %s to %d CPUs: %w", containerID, cpus, err)
+		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf("limiting container %s to %d CPUs: Podman answered %s: %s", containerID, cpus, resp.Status, strings.TrimSpace(string(msg)))
+		return fmt.Errorf("Podman answered %s: %s", resp.Status, strings.TrimSpace(string(msg)))
 	}
 	return nil
 }

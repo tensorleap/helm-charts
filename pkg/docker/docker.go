@@ -113,8 +113,8 @@ func DownloadDockerImages(dockerCli Client, imageNames []string, outputFile io.W
 		return err
 	}
 	for source, imageName := range retagged {
-		if err := dockerCli.ImageTag(context.Background(), source, imageName); err != nil {
-			return fmt.Errorf("tagging %s as %s: %w", source, imageName, err)
+		if err := TagImage(context.Background(), dockerCli, source, imageName); err != nil {
+			return err
 		}
 	}
 	if len(retagged) > 0 {
