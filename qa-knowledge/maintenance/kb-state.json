@@ -1,12 +1,12 @@
 {
-  "_note": "Baselines the QA KB was last verified against. The maintenance agent diffs each repo's track_branch HEAD against built_from_sha to find changes, then bumps these values in its PR. If built_from_sha is NOT an ancestor of track_branch HEAD (e.g. a feature-branch baseline), the agent falls back to a time-window diff and treats that repo's docs as full re-verify. A null built_from_sha means the repo was just added to tracking — the first refresh full-verifies its docs, then records a real SHA.",
-  "last_verified_utc": "2026-12-10",
+  "_note": "Baselines the QA KB was last verified against. The maintenance agent diffs each repo's track_branch HEAD against built_from_sha to find changes, then bumps these values in its PR. If built_from_sha is NOT an ancestor of track_branch HEAD (e.g. a feature-branch baseline), the agent falls back to a time-window diff and treats that repo's docs as full re-verify. A null built_from_sha means the repo was just added to tracking \u2014 the first refresh full-verifies its docs, then records a real SHA.",
+  "last_verified_utc": "2026-12-12",
   "repos": {
     "helm-charts": {
       "remote": "git@github.com:tensorleap/helm-charts.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "d9e39d0174d22bb599da00839f1c2f08f86acf9a"
+      "built_from_sha": "71624fac3d5caa9eba187f5c747437b7d884bad6"
     },
     "engine": {
       "remote": "git@github.com:tensorleap/engine.git",
@@ -18,13 +18,13 @@
       "remote": "git@github.com:tensorleap/node-server.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "e75ad4ae560037d6853cb67174cc28cf37a3b3df"
+      "built_from_sha": "2be600a74856d5c44ca3fa3fab40705f86d6bc32"
     },
     "web-ui": {
       "remote": "git@github.com:tensorleap/web-ui.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "9330a5cf8bb5f7e537ef20a7888f79c05a319f93"
+      "built_from_sha": "093ab07fb59c79a1e2a4eb14c4349bb63b4eb60a"
     },
     "leap-cli": {
       "remote": "git@github.com:tensorleap/leap-cli.git",

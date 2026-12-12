@@ -14,6 +14,16 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-12 — manual refresh (Python packages folder feature)
+Reviewed: helm-charts `d9e39d01..71624fac` (`--python-packages-dir` installer flag, `global.pythonPackages` values, check-job template CM, engine/node-server/web-ui chart bumps); node-server `e75ad4ae..2be600a7` (new `python-packages/` module + controller, failure notifications, secret-setting masking, `listPodsByLabel`/`readPodContainerLogTail`); web-ui `9330a5cf..093ab07f` (PythonPackagesSettings page, PythonPackagesFailure notification card); engine, leap-cli, code-loader unchanged.
+Changed:
+- 02-components.md — added Python packages bullet to node-server and the new installer flag.
+Open gaps:
+- Python-packages flow (check job, failure notification, UI selectors) is only summarized; no playbook in 08 and no UI test-ids in 06 (web-ui files not deeply verified).
+- Check-job container details (prepare initContainer in dependencies image) not documented.
+
+---
+
 ## 2026-12-10 — manual refresh (engine Python 3.11 + generic-pod scaler flags)
 Reviewed: helm-charts `e0e859b3..d9e39d01` (image-tag/chart version bumps + prior KB PR only); engine `598970b9..5a4b7b99` (Python 3.11 on both arches with 3.8 pickles still loadable; new default-on `SCALER_EVAL_DEVICE_TIME` and `GENERIC_SCALE_UP_STOCK_GUARD` flags in the generic-pod scaler; CI/Dockerfile/cuML/UMAP internals; code-loader pin 1.0.228); code-loader `2cb4abc7..2eef8fe9` (1.0.227 no GT-encoder call for empty false-positive GT; 1.0.228 cached set lookup for sample ids — internal perf/fix, no contract change); node-server, web-ui, leap-cli unchanged.
 Changed:
