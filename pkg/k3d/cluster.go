@@ -98,7 +98,10 @@ func CreateCluster(ctx context.Context, manifest *manifest.InstallationManifest,
 	}
 
 	log.Infof("Starting k3d cluster creation ...")
-	if err := k3dCluster.ClusterRun(ctx, runtimes.SelectedRuntime, clusterConfig); err != nil {
+	restoreTmpfs := useNodeTmpfs(nodeTmpfsMounts(params.WithGpu, docker.IsPodman()))
+	err = k3dCluster.ClusterRun(ctx, runtimes.SelectedRuntime, clusterConfig)
+	restoreTmpfs()
+	if err != nil {
 		log.Println(err)
 		log.Println("Failed to create cluster >>> Rolling Back")
 		log.SendCloudReport("error", "Failed creating cluster", "Failed",
@@ -128,6 +131,10 @@ func CreateCluster(ctx context.Context, manifest *manifest.InstallationManifest,
 	// so kubectl/helm work for every local user, not just the one who installed.
 	if err := writeSharedKubeConfig(ctx, &clusterConfig.Cluster); err != nil {
 		log.Printf("failed writing shared kubeconfig: %v", err)
+	}
+
+	if err := RemovePidsLimits(ctx); err != nil {
+		log.Warnf("Could not lift Podman's process limit on the cluster (%v); large jobs may restart the cluster", err)
 	}
 
 	if params.CpuLimit != "" {
@@ -160,6 +167,24 @@ func ApplyCpuLimit(ctx context.Context, paramsCpuLimit string) error {
 		return nil
 	}
 	return applyCpuLimit(ctx, getCPUsLimit(paramsCpuLimit))
+}
+
+// RemovePidsLimits lifts Podman's process limit on the cluster's containers.
+// Podman 4 does not keep an updated limit across restarts, so run calls it again.
+func RemovePidsLimits(ctx context.Context) error {
+	if !docker.IsPodman() {
+		return nil
+	}
+	containers, err := docker.ListContainerIDs(ctx, "k3d-"+CLUSTER_NAME)
+	if err != nil {
+		return fmt.Errorf("failed to get k3d containers: %w", err)
+	}
+	for _, container := range containers {
+		if err := docker.RemovePidsLimit(ctx, container); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func applyCpuLimit(ctx context.Context, cpuLimit int) error {
@@ -761,4 +786,25 @@ func gpuRequest(devices string, podman bool) string {
 // namespace, so the host's mode does not matter.
 func podmanNodeEnv() []conf.EnvVarWithNodeFilters {
 	return []conf.EnvVarWithNodeFilters{{EnvVar: K3S_IPTABLES_MODE_ENV + "=nft", NodeFilters: []string{"server:*"}}}
+}
+
+// nodeTmpfsMounts is where k3d mounts a tmpfs in a node: /run and /var/run.
+// In the GPU node image (Ubuntu), /var/run links to /run, so the second tmpfs
+// lands on /run again. On Podman it then hides /run/podman-init (Docker puts
+// its init in /sbin), the first mount from the disk that holds the kubelet's
+// files, and the kubelet measures that disk as the tmpfs: a few GB of
+// ephemeral storage, too little for Tensorleap's jobs. /run alone covers both
+// paths there.
+func nodeTmpfsMounts(gpuImage, podman bool) []string {
+	if gpuImage && podman {
+		return []string{"/run"}
+	}
+	return k3d.DefaultTmpfsMounts
+}
+
+// useNodeTmpfs makes k3d mount mounts as the nodes' tmpfs until restore is called.
+func useNodeTmpfs(mounts []string) (restore func()) {
+	prev := k3d.DefaultTmpfsMounts
+	k3d.DefaultTmpfsMounts = mounts
+	return func() { k3d.DefaultTmpfsMounts = prev }
 }

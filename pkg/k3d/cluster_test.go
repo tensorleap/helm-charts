@@ -106,3 +106,16 @@ func TestGpuRequest(t *testing.T) {
 		})
 	}
 }
+
+// In the GPU node image /var/run links to /run; a second tmpfs there hides
+// Podman's /run/podman-init, and the kubelet then measures its disk as a tmpfs.
+func TestNodeTmpfsMounts(t *testing.T) {
+	assert.Equal(t, []string{"/run"}, nodeTmpfsMounts(true, true))
+	assert.Equal(t, []string{"/run", "/var/run"}, nodeTmpfsMounts(true, false))
+	assert.Equal(t, []string{"/run", "/var/run"}, nodeTmpfsMounts(false, true))
+
+	restore := useNodeTmpfs([]string{"/run"})
+	assert.Equal(t, []string{"/run"}, nodeTmpfsMounts(false, true))
+	restore()
+	assert.Equal(t, []string{"/run", "/var/run"}, nodeTmpfsMounts(false, true))
+}
