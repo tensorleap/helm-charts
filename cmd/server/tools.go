@@ -36,6 +36,8 @@ func newTensorleapK3dCommand() *cobra.Command {
 	origPreRun := k3dCmd.PersistentPreRun
 	k3dCmd.PersistentPreRun = nil
 	k3dCmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+		// the tensorleap group opens Podman's socket; a session from before the install lacks it
+		local.ActivateSharedGroup()
 		if err := docker.EnsureEngine(cmd.Context()); err != nil {
 			return err
 		}
