@@ -87,6 +87,30 @@ func PrepareEngineHost() error {
 	return nil
 }
 
+// ReapplyCPULimit limits the cluster to the install's --cpu-limit again after
+// it starts. Docker keeps an updated limit across restarts; Podman 4 does not.
+func ReapplyCPULimit(ctx context.Context) error {
+	if !docker.IsPodman() {
+		return nil
+	}
+	params, err := LoadInstallationParamsFromPrevious()
+	if err != nil || params.CpuLimit == "" {
+		return nil
+	}
+	return k3d.ApplyCpuLimit(ctx, params.CpuLimit)
+}
+
+// KeepPodmanCPULimitAtBoot makes the restart-at-boot service apply the
+// install's CPU limit after it starts the cluster (Podman only).
+func KeepPodmanCPULimitAtBoot(params *InstallationParams) {
+	if !docker.IsPodman() {
+		return
+	}
+	if err := local.SetPodmanBootCPULimit(k3d.EffectiveCpuLimit(params.CpuLimit), k3d.CONTAINER_NAME); err != nil {
+		log.Warnf("The CPU limit may not be applied after a reboot: %v", err)
+	}
+}
+
 // CheckContainerEngine makes this process use the existing install's engine
 // (upgrade). Like SelectContainerEngine, a *docker.NotReadyError is advice.
 func CheckContainerEngine(ctx context.Context) error {

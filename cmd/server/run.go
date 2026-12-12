@@ -34,7 +34,7 @@ func NewRunCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return nil
+			return server.ReapplyCPULimit(cmd.Context())
 		},
 	}
 	return cmd

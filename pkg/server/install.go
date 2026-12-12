@@ -35,6 +35,8 @@ func Install(ctx context.Context, mnf *manifest.InstallationManifest, isAirgap b
 		return nil, err
 	}
 
+	KeepPodmanCPULimitAtBoot(installationParams)
+
 	regPortStr := strconv.FormatUint(uint64(installationParams.RegistryPort), 10)
 
 	if isAirgap {

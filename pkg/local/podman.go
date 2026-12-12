@@ -72,6 +72,7 @@ func localRegistry(registryPort uint) string {
 // Swapped in tests.
 var (
 	createSharedGroup = ensureSharedGroupExists
+	removeRootFile    = func(path string) error { return runAsRoot("rm", "-f", path) }
 	lookPodman        = func() (string, error) { return exec.LookPath("podman") }
 	writeRootFile     = writeFileAsRoot
 	runSystemctl      = func(args ...string) error { return runAsRoot(append([]string{"systemctl"}, args...)...) }
@@ -131,6 +132,41 @@ func PreparePodmanHost(registryPort uint) error {
 		}
 	}
 	return nil
+}
+
+// PODMAN_RESTART_CPU_DROPIN applies --cpu-limit after the restart service
+// starts the cluster: Podman 4 forgets a container's updated limit on restart.
+const PODMAN_RESTART_CPU_DROPIN = "/etc/systemd/system/" + PODMAN_RESTART_UNIT_NAME + ".d/cpu-limit.conf"
+
+// SetPodmanBootCPULimit makes the restart service limit containerName to cpus
+// CPUs after a reboot, or no longer limit it when cpus is "". It writes as root
+// only when that changes.
+func SetPodmanBootCPULimit(cpus, containerName string) error {
+	if podmanGOOS != "linux" {
+		return nil
+	}
+	podmanPath, err := lookPodman()
+	if err != nil {
+		return nil
+	}
+	if cpus == "" {
+		if _, err := os.Stat(filepath.Join(hostRoot, PODMAN_RESTART_CPU_DROPIN)); err != nil {
+			return nil
+		}
+		if err := removeRootFile(PODMAN_RESTART_CPU_DROPIN); err != nil {
+			return fmt.Errorf("removing %s: %w", PODMAN_RESTART_CPU_DROPIN, err)
+		}
+		return runSystemctl("daemon-reload")
+	}
+	if _, err := strconv.Atoi(cpus); err != nil {
+		return fmt.Errorf("invalid CPU limit %q: %w", cpus, err)
+	}
+	wrote, err := ensureRootFile(hostFile{PODMAN_RESTART_CPU_DROPIN, "# Written by Tensorleap: Podman 4 forgets the CPU limit when a container restarts.\n" +
+		"[Service]\nExecStartPost=-" + podmanPath + " update --cpus " + cpus + " " + containerName + "\n"})
+	if err != nil || !wrote {
+		return err
+	}
+	return runSystemctl("daemon-reload")
 }
 
 // EnsurePodmanInsecureRegistry lets Podman push to the cluster's registry at

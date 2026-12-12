@@ -133,3 +133,33 @@ func TestEnsurePodmanInsecureRegistry(t *testing.T) {
 		t.Errorf("Podman was not restarted to read the new setting; ran %v", *calls)
 	}
 }
+
+// Podman 4 forgets an updated CPU limit when a container restarts, so the restart service applies it again.
+func TestSetPodmanBootCPULimit(t *testing.T) {
+	root, calls := stubPodmanHost(t, true)
+	removeRootFileOrig := removeRootFile
+	removeRootFile = func(path string) error { return os.Remove(filepath.Join(root, path)) }
+	t.Cleanup(func() { removeRootFile = removeRootFileOrig })
+	dropin := filepath.Join(root, PODMAN_RESTART_CPU_DROPIN)
+
+	if err := SetPodmanBootCPULimit("2", "k3d-tensorleap-server-0"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(dropin)
+	if err != nil || !strings.Contains(string(got), "ExecStartPost=-/usr/bin/podman update --cpus 2 k3d-tensorleap-server-0") {
+		t.Fatalf("drop-in = %q, %v", got, err)
+	}
+	if len(*calls) != 1 {
+		t.Errorf("systemctl calls = %v, want one daemon-reload", *calls)
+	}
+
+	if err := SetPodmanBootCPULimit("", "k3d-tensorleap-server-0"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dropin); !os.IsNotExist(err) {
+		t.Errorf("the drop-in is still there without a CPU limit: %v", err)
+	}
+	if err := SetPodmanBootCPULimit("two", "k3d-tensorleap-server-0"); err == nil {
+		t.Error("accepted a CPU limit that is not a number")
+	}
+}

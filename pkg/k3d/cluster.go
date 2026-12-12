@@ -140,6 +140,25 @@ func CreateCluster(ctx context.Context, manifest *manifest.InstallationManifest,
 	return
 }
 
+// ApplyCpuLimit limits the cluster's containers to the --cpu-limit value (capped
+// at this machine's CPUs). Podman 4 forgets a limit when a container restarts,
+// so on Podman it is applied again after every start.
+// EffectiveCpuLimit is the CPU count a --cpu-limit value applies: the value,
+// capped at this machine's CPUs; "" when there is no limit.
+func EffectiveCpuLimit(paramsCpuLimit string) string {
+	if paramsCpuLimit == "" {
+		return ""
+	}
+	return strconv.Itoa(getCPUsLimit(paramsCpuLimit))
+}
+
+func ApplyCpuLimit(ctx context.Context, paramsCpuLimit string) error {
+	if paramsCpuLimit == "" {
+		return nil
+	}
+	return applyCpuLimit(ctx, getCPUsLimit(paramsCpuLimit))
+}
+
 func applyCpuLimit(ctx context.Context, cpuLimit int) error {
 	containers, err := docker.ListContainerIDs(ctx, "k3d-"+CLUSTER_NAME)
 	if err != nil {
