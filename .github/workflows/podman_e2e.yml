@@ -172,6 +172,9 @@ jobs:
         run: |
           sudo mkdir -p /etc/containers /mnt/containers
           printf '[storage]\ndriver = "overlay"\ngraphroot = "/mnt/containers"\nrunroot = "/run/containers/storage"\n' | sudo tee /etc/containers/storage.conf
+          # Podman's API service copies and unpacks an image load in /var/tmp (its TMPDIR):
+          # the airgap file is ~18 GB, more than the runner's root disk has free
+          sudo mkdir -p /mnt/var-tmp && sudo chmod 1777 /mnt/var-tmp && sudo mount --bind /mnt/var-tmp /var/tmp
           scripts/use-podman-only.sh
 
       - name: Pack the airgap file on Podman
