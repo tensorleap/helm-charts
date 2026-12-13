@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/tensorleap/helm-charts/pkg/docker"
 	"github.com/tensorleap/helm-charts/pkg/local"
+	"github.com/tensorleap/helm-charts/pkg/server/manifest"
 )
 
 // podmanGpuStub is a Linux host on Podman: whether nvidia-smi is installed,
@@ -99,4 +101,20 @@ func TestInitUseGPUOnPodman(t *testing.T) {
 			assert.Equal(t, tt.wantGpuDevices, devices)
 		})
 	}
+}
+
+// An upgrade that needs a reinstall reaches the GPU check with the saved GPUs:
+// a GPU Podman can't use yet stops it before the cluster is removed.
+func TestReinstallChecksTheGpuBeforeRemovingTheCluster(t *testing.T) {
+	stubPodmanGpuHost(t, &podmanGpuStub{hasSMI: true})
+	stubPromptEnv(t, testGpus, nil, false, false)
+	prev := uninstallForReinstall
+	t.Cleanup(func() { uninstallForReinstall = prev })
+	uninstallForReinstall = func(context.Context, bool, bool, bool) error {
+		t.Error("removed the cluster before the GPU check")
+		return nil
+	}
+
+	_, err := Reinstall(context.Background(), &manifest.InstallationManifest{}, false, &InstallationParams{Gpus: 1}, nil, nil)
+	require.ErrorContains(t, err, "pass --yes (sets it up), or --cpu")
 }
