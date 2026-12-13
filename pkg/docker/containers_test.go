@@ -37,27 +37,49 @@ func TestSetPodmanContainerCPUs(t *testing.T) {
 }
 
 // Podman caps a container at 2048 processes; a node running Tensorleap's jobs needs more.
+// A node created on a prepared host has no limit, and a GPU node can't be updated.
 func TestRemovePodmanPidsLimit(t *testing.T) {
-	var gotPath string
-	var gotBody map[string]map[string]int64
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath = r.URL.Path
-		_ = json.NewDecoder(r.Body).Decode(&gotBody)
-		w.WriteHeader(http.StatusCreated)
-	}))
-	defer srv.Close()
-	cli, err := client.NewClientWithOpts(client.WithHost("tcp://"+srv.Listener.Addr().String()), client.WithHTTPClient(srv.Client()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := removePodmanPidsLimit(context.Background(), cli, "k3d-tensorleap-server-0"); err != nil {
-		t.Fatal(err)
-	}
-	if gotPath != "/v4.0.0/libpod/containers/k3d-tensorleap-server-0/update" {
-		t.Errorf("path = %s", gotPath)
-	}
-	if limit, ok := gotBody["pids"]["limit"]; !ok || limit != -1 {
-		t.Errorf("pids = %v, want limit -1", gotBody["pids"])
+	for name, tc := range map[string]struct {
+		limit      string
+		wantUpdate bool
+	}{
+		"podman's default limit": {limit: "2048", wantUpdate: true},
+		"no limit":               {limit: "-1"},
+		"limit not reported":     {limit: "null"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var gotPath string
+			var gotBody map[string]map[string]int64
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/json") {
+					_, _ = w.Write([]byte(`{"Id":"abc","HostConfig":{"PidsLimit":` + tc.limit + `}}`))
+					return
+				}
+				gotPath = r.URL.Path
+				_ = json.NewDecoder(r.Body).Decode(&gotBody)
+				w.WriteHeader(http.StatusCreated)
+			}))
+			defer srv.Close()
+			cli, err := client.NewClientWithOpts(client.WithHost("tcp://"+srv.Listener.Addr().String()), client.WithHTTPClient(srv.Client()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := removePodmanPidsLimit(context.Background(), cli, "k3d-tensorleap-server-0"); err != nil {
+				t.Fatal(err)
+			}
+			if !tc.wantUpdate {
+				if gotPath != "" {
+					t.Errorf("updated %s, want no update", gotPath)
+				}
+				return
+			}
+			if gotPath != "/v4.0.0/libpod/containers/k3d-tensorleap-server-0/update" {
+				t.Errorf("path = %s", gotPath)
+			}
+			if limit, ok := gotBody["pids"]["limit"]; !ok || limit != -1 {
+				t.Errorf("pids = %v, want limit -1", gotBody["pids"])
+			}
+		})
 	}
 }
 

@@ -138,6 +138,15 @@ func RemovePidsLimit(ctx context.Context, containerID string) error {
 }
 
 func removePodmanPidsLimit(ctx context.Context, cli Client, containerID string) error {
+	// A node created without a limit needs no update, and one with GPU devices
+	// can't take any: crun can't update its device rules under cgroup v2.
+	inspect, err := cli.ContainerInspect(ctx, containerID)
+	if err != nil {
+		return fmt.Errorf("inspecting container %s: %w", containerID, err)
+	}
+	if inspect.HostConfig == nil || inspect.HostConfig.PidsLimit == nil || *inspect.HostConfig.PidsLimit <= 0 {
+		return nil
+	}
 	body := []byte(`{"pids":{"limit":-1}}`)
 	if err := podmanPost(ctx, cli, "/containers/"+neturl.PathEscape(containerID)+"/update", body); err != nil {
 		return fmt.Errorf("removing the process limit of container %s: %w", containerID, err)
