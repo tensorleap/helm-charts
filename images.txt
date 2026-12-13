@@ -17,6 +17,6 @@ public.ecr.aws/tensorleap/mirror/quay.io/keycloak/keycloak:26.3.2
 public.ecr.aws/tensorleap/mirror/quay.io/minio/minio:RELEASE.2021-12-20T22-07-16Z
 public.ecr.aws/tensorleap/mirror/registry.k8s.io/ingress-nginx/controller:v1.10.0
 public.ecr.aws/tensorleap/mirror/registry.k8s.io/ingress-nginx/kube-webhook-certgen:v1.4.0
-public.ecr.aws/tensorleap/node-server:master-2be600a7
+public.ecr.aws/tensorleap/node-server:master-5829767e
 public.ecr.aws/tensorleap/pippin:master-5ebdfa8e
-public.ecr.aws/tensorleap/web-ui:master-093ab07f
+public.ecr.aws/tensorleap/web-ui:master-75371a7f
