@@ -23,6 +23,27 @@ entries:
     - https://github.com/tensorleap/helm-charts/releases/download/tensorleap-1.6.126-rc.0/tensorleap-1.6.126-rc.0.tgz
     version: 1.6.126-rc.0
   - apiVersion: v2
+    created: "2026-12-13T08:06:20.107570077Z"
+    dependencies:
+    - condition: ingress-nginx.enabled
+      name: ingress-nginx
+      repository: https://kubernetes.github.io/ingress-nginx
+      version: 4.10.0
+    - condition: keycloakx.enabled
+      name: keycloakx
+      repository: https://codecentric.github.io/helm-charts
+      version: 7.1.2
+    - condition: datadog.enabled
+      name: datadog
+      repository: https://helm.datadoghq.com
+      version: 3.59.2
+    digest: 0f7b9c96d10dac711bc26b134929cfee863678956599aad4cc4eae3a29eb8ec1
+    name: tensorleap
+    type: application
+    urls:
+    - https://github.com/tensorleap/helm-charts/releases/download/tensorleap-1.6.126-podman-rc.2/tensorleap-1.6.126-podman-rc.2.tgz
+    version: 1.6.126-podman-rc.2
+  - apiVersion: v2
     created: "2026-12-13T04:09:50.495257331Z"
     dependencies:
     - condition: ingress-nginx.enabled
@@ -17957,4 +17978,4 @@ entries:
     urls:
     - https://github.com/tensorleap/helm-charts/releases/download/tensorleap-infra-1.1.3-rc.1/tensorleap-infra-1.1.3-rc.1.tgz
     version: 1.1.3-rc.1
-generated: "2026-12-13T04:09:50.497109485Z"
+generated: "2026-12-13T08:06:20.110374516Z"
