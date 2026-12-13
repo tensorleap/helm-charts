@@ -36,16 +36,39 @@ To move an install to the other engine, uninstall it first: `install
 
 Not supported yet, pending feasibility tests:
 
-- **GPUs on Podman.** A Podman install is a CPU install: `--gpus` and
-  `--gpu-devices` are refused. Install with Docker for GPUs. To try GPUs on
-  Podman, set `TL_EXPERIMENTAL_PODMAN_GPU=true`: the cluster gets the GPUs
-  through CDI, which needs the NVIDIA Container Toolkit and its CDI spec
-  (`sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`, or the
-  toolkit's `nvidia-cdi-refresh` service). Podman can't update a running GPU
-  node (crun can't rewrite its device rules under cgroup v2), so `--cpu-limit`
-  takes effect there from the node's next start (`leap server stop`, then
-  `run`), and the install logs that it couldn't apply the limit.
 - **Rootless Podman.** The installer refuses a rootless Podman socket.
+
+## GPUs
+
+GPUs work on Podman as on Docker: the installer finds them with `nvidia-smi`,
+asks which to use (`--yes` takes all of them), and honors `--gpus`,
+`--gpu-devices` and `--cpu`. No setting turns this on.
+
+Podman gives the cluster a GPU through a [CDI](https://github.com/cncf-tags/container-device-interface)
+spec, which NVIDIA Container Toolkit writes from the installed driver; Docker
+uses the toolkit's runtime instead. When the toolkit or the spec is missing,
+outdated (written for another driver version) or names none of the chosen GPUs,
+the installer asks, then as root installs the toolkit from NVIDIA's repository
+(dnf or apt) and writes `/etc/cdi/nvidia.yaml` with
+`nvidia-ctk cdi generate --device-name-strategy=index --device-name-strategy=uuid`,
+and checks again. `--yes` answers yes. None of
+this needs a restart. On an airgapped host, install the toolkit yourself first.
+
+The installer doesn't install the NVIDIA driver. When the machine has an
+NVIDIA GPU (its PCI devices show one) but no `nvidia-smi`, or `nvidia-smi`
+fails (a driver installed or updated since the last restart), or there is no
+PCI device list to tell, it asks whether to install on the GPU:
+
+- yes stops the install, saying what to do: install the driver and restart, or
+  just restart. Run the same command again afterwards: it finds the GPUs and
+  installs on them;
+- no, and `--yes`, install for CPU. To move to the GPU later, fix the driver
+  and run `leap server reinstall`.
+
+Podman can't update a running GPU node (crun can't rewrite its device rules
+under cgroup v2), so `--cpu-limit` takes effect there from the node's next
+start (`leap server stop`, then `run`), and the install logs that it couldn't
+apply the limit.
 
 ## What the installer sets up on the host
 

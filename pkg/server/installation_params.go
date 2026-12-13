@@ -384,12 +384,18 @@ func AskInstallationParams(isAirgap bool) (*InstallationParams, error) {
 	return installationParams, nil
 }
 
+// InitUseGPU decides the GPUs the install uses: the flags, else the previous
+// install's, else the user's pick among the GPUs nvidia-smi lists. On Podman it
+// then makes sure Podman can give the cluster those GPUs (EnsurePodmanGpu).
 func InitUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *InstallationParams) error {
-	isCurrentGpuSettingsUnset := *gpus == 0 && *gpuDevices == ""
-
-	if docker.IsPodman() && os.Getenv(EXPERIMENTAL_PODMAN_GPU_ENV) != "true" {
-		return initPodmanCpuOnly(gpus, gpuDevices, useCpu, isCurrentGpuSettingsUnset)
+	if err := initUseGPU(gpus, gpuDevices, useCpu, previousParams); err != nil {
+		return err
 	}
+	return EnsurePodmanGpu(*gpus, *gpuDevices)
+}
+
+func initUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *InstallationParams) error {
+	isCurrentGpuSettingsUnset := *gpus == 0 && *gpuDevices == ""
 
 	if useCpu {
 		if !isCurrentGpuSettingsUnset {
@@ -433,6 +439,10 @@ func InitUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *Ins
 	availableDevices, err := checkNvidiaGPU()
 	if err != nil {
 		log.Warnf("Failed to check NVIDIA GPU: %s", err)
+		if podmanGpuHost() {
+			return askGpuAfterRestart(gpus, gpuDevices, true,
+				"restart the machine: a driver installed or updated since the last restart doesn't answer until then")
+		}
 		return askToContinueWithoutGPU(gpus, gpuDevices)
 	}
 
@@ -446,32 +456,10 @@ func InitUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *Ins
 	if noAvailableDevices {
 		*gpus = 0
 		*gpuDevices = ""
-		return nil
+		return askGpuWithoutDriver(gpus, gpuDevices)
 	}
 
 	return askForGpuSelection(availableDevices, gpus, gpuDevices)
-}
-
-// EXPERIMENTAL_PODMAN_GPU_ENV lets the M0 feasibility test try GPUs on Podman,
-// which is not supported yet.
-const EXPERIMENTAL_PODMAN_GPU_ENV = "TL_EXPERIMENTAL_PODMAN_GPU"
-
-var ErrPodmanGpu = errors.New("GPU on Podman is not supported yet")
-
-// initPodmanCpuOnly installs for CPU on Podman: explicit GPU flags are refused,
-// and no GPU question is asked.
-func initPodmanCpuOnly(gpus *uint, gpuDevices *string, useCpu, isCurrentGpuSettingsUnset bool) error {
-	if useCpu && !isCurrentGpuSettingsUnset {
-		return fmt.Errorf("--cpu cannot be combined with --gpus or --gpu-devices")
-	}
-	if !isCurrentGpuSettingsUnset {
-		return fmt.Errorf("%w: use --cpu, or install with Docker for GPU", ErrPodmanGpu)
-	}
-	if !useCpu {
-		log.Info("GPU on Podman is not supported yet; installing for CPU")
-	}
-	*gpus, *gpuDevices = 0, ""
-	return nil
 }
 
 // initExplicitGpuSettings checks the --gpus / --gpu-devices the user passed
@@ -561,11 +549,7 @@ var checkNvidiaGPU = local.CheckNvidiaGPU
 // only warns, so a slow answer must not hold up the install.
 var checkDockerNvidia2Driver = func() (bool, error) {
 	if docker.IsPodman() {
-		hasSpec := local.HasNvidiaCDISpec()
-		if !hasSpec {
-			log.Warn("No CDI spec names the NVIDIA GPUs, so Podman can't give them to Tensorleap. Write it: sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml")
-		}
-		return hasSpec, nil
+		return true, nil // Podman has no NVIDIA runtime; EnsurePodmanGpu checks its CDI spec
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), docker.PREFLIGHT_PING_TIMEOUT)
 	defer cancel()

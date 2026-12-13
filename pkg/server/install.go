@@ -174,6 +174,10 @@ func InitCluster(ctx context.Context, mnf, previousMnf *manifest.InstallationMan
 
 	clusterNotExists := cluster == nil
 	if clusterNotExists {
+		// upgrade and reinstall reach here with the saved GPUs; a driver update may have outdated the CDI spec
+		if err = EnsurePodmanGpu(installationParams.Gpus, installationParams.GpuDevices); err != nil {
+			return nil, false, err
+		}
 		if err := local.RepairReownedImageCache(); err != nil {
 			log.Warnf("Could not check the container image cache: %v", err)
 		}

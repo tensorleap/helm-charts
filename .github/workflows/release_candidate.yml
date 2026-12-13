@@ -266,3 +266,13 @@ jobs:
       cli_tag: ${{ needs.release-cli.result == 'success' && needs.release-cli.outputs.cli_tag || '' }}
       cli_artifact: ${{ needs.release-cli.result != 'success' && needs.cli-dry-run.outputs.cli_artifact || '' }}
       container_runtime: podman
+
+  # Packs this RC into an airgap file on Podman and installs it on a host with
+  # only Podman, from the RC's own commit. It runs on a larger, paid runner, so
+  # here rather than on every push (podman_e2e.yml covers the rest of Podman).
+  podman-airgap:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    uses: ./.github/workflows/_podman_airgap.yml
+    with:
+      ref: ${{ needs.release.outputs.branch }}
