@@ -37,10 +37,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      # the reinstall step keeps the first install's image cache and fills a second one
+      # the reinstall step keeps the first install's image cache and fills a
+      # second one; the node is evicting pods below 30 GB free
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/local/lib/node_modules /usr/share/swift /usr/local/.ghcup \
+            /usr/lib/jvm /opt/microsoft /opt/google /opt/az /usr/local/share/powershell /usr/local/share/chromium
+          # the runner's own Docker images; this job stops Docker anyway
+          sudo docker system prune --all --force --volumes > /dev/null
           df -h /
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -165,7 +170,11 @@ jobs:
 
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/local/lib/node_modules /usr/share/swift /usr/local/.ghcup \
+            /usr/lib/jvm /opt/microsoft /opt/google /opt/az /usr/local/share/powershell /usr/local/share/chromium
+          # the runner's own Docker images; this job stops Docker anyway
+          sudo docker system prune --all --force --volumes > /dev/null
           df -h / /mnt
 
       - name: Build the installer and the local charts
@@ -188,6 +197,7 @@ jobs:
           ls -lh /mnt/pack/tl.tar
           # start the install from an empty image store, so it loads the file
           sudo podman rmi --all --force
+          df -h /mnt
 
       - name: Install from the airgap file
         run: |
