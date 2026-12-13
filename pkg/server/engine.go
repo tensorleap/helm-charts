@@ -85,7 +85,7 @@ func PrepareEngineHost() {
 	}
 	if err := preparePodmanHost(DefaultRegistryPort); err != nil {
 		log.Warnf("Could not update this host's Podman setup (%v). Podman works, so this goes on; "+
-			"an admin can apply the update with: sudo leap server prepare", err)
+			"an admin can apply the update with: %s", err, docker.PrepareCommand())
 	}
 }
 

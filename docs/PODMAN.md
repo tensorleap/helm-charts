@@ -41,14 +41,18 @@ Not supported yet, pending feasibility tests:
   Podman, set `TL_EXPERIMENTAL_PODMAN_GPU=true`: the cluster gets the GPUs
   through CDI, which needs the NVIDIA Container Toolkit and its CDI spec
   (`sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`, or the
-  toolkit's `nvidia-cdi-refresh` service).
+  toolkit's `nvidia-cdi-refresh` service). Podman can't update a running GPU
+  node (crun can't rewrite its device rules under cgroup v2), so `--cpu-limit`
+  takes effect there from the node's next start (`leap server stop`, then
+  `run`), and the install logs that it couldn't apply the limit.
 - **Rootless Podman.** The installer refuses a rootless Podman socket.
 
 ## What the installer sets up on the host
 
 Docker does these things by itself; on Podman the installer writes them once,
 as root (`sudo leap server prepare` does it ahead of time, so later installs
-need no sudo):
+need no sudo; where sudo doesn't search `/usr/local/bin`, as on RHEL, name the
+path: `sudo /usr/local/bin/leap server prepare`):
 
 | File | Why |
 |---|---|

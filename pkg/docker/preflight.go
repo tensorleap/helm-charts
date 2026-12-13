@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime"
 	"time"
 
@@ -26,8 +27,18 @@ var (
 	ErrDockerNotRunning   = &NotReadyError{dockerNotRunningMessage()}
 	ErrDockerNoPermission = &NotReadyError{"Docker seems to be not usable by this user. Add yourself to the docker group (sudo usermod -aG docker $USER), then sign out and back in: https://docs.docker.com/engine/install/linux-postinstall/"}
 	ErrPodmanNotRunning   = &NotReadyError{"Podman's socket seems to be not running. Start it: sudo systemctl enable --now podman.socket"}
-	ErrPodmanNoPermission = &NotReadyError{"Podman's socket is not usable by this user. Run sudo leap server prepare (it gives the tensorleap group access), then sign out and back in"}
+	ErrPodmanNoPermission = &NotReadyError{"Podman's socket is not usable by this user. Run " + PrepareCommand() + " (it gives the tensorleap group access), then sign out and back in"}
 )
+
+// PrepareCommand is how an admin runs leap server prepare on this host. sudo's
+// secure_path leaves out /usr/local/bin, where leap installs, on RHEL and
+// others, so the command names leap's full path.
+func PrepareCommand() string {
+	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "leap" {
+		return "sudo " + exe + " server prepare"
+	}
+	return "sudo $(command -v leap) server prepare"
+}
 
 func dockerNotRunningMessage() string {
 	if runtime.GOOS == "linux" {
