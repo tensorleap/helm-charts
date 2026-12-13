@@ -537,10 +537,11 @@ func listContainerIDs(ctx context.Context, cli Client, name string) ([]string, e
 	return ids, nil
 }
 
-// newClientFor builds a client for host, or for Docker's own resolution when
-// host is "". It does not select an engine.
+// newClientFor builds a client for host. When host is "" or $DOCKER_HOST, it
+// connects the way docker does, so DOCKER_TLS_VERIFY and DOCKER_CERT_PATH
+// apply. It does not select an engine.
 func newClientFor(host string) (Client, error) {
-	if host == "" {
+	if host == "" || host == os.Getenv(DOCKER_HOST_ENV) {
 		return newDefaultClient()
 	}
 	cli, err := client.NewClientWithOpts(client.WithHost(host), client.WithAPIVersionNegotiation())
