@@ -2,8 +2,10 @@ name: Podman E2E
 
 # Installs Tensorleap end to end on real Ubuntu 24.04 VMs with this branch's
 # installer: on Podman with no Docker (lifecycle, CPU limit, dataset volume,
-# DNS, restart at boot, docker-volume caching, uninstall), an airgap install on
-# Podman, and a host with both engines, where Docker must stay the engine.
+# DNS, restart at boot, docker-volume caching, uninstall), and a host with both
+# engines, where Docker must stay the engine. The airgap install on Podman needs
+# a larger, paid runner, so it runs in each release candidate
+# (_podman_airgap.yml).
 on:
   workflow_dispatch:
   push:
@@ -15,7 +17,6 @@ on:
       - pkg/local/podman*.go
       - pkg/server/engine*.go
       - pkg/server/install.go
-      - pkg/server/airgap/**
       - cmd/server/**
       - scripts/use-podman-only.sh
       - scripts/e2e-wait-pods.sh
@@ -123,6 +124,15 @@ jobs:
           test "$(sudo podman exec "$NODE" cat /sys/fs/cgroup/cpu.max)" = "200000 100000"
           echo "✅ The restart unit brought the cluster back with its CPU limit"
 
+      - name: Install again on the existing install
+        run: |
+          set -euo pipefail
+          $TL install --local --yes
+          scripts/e2e-wait-pods.sh "$TL"
+          grep "^containerRuntime: podman$" "$PARAMS"
+          test "$(sudo podman ps -q --filter label=k3d.cluster=tensorleap | wc -l)" -ge 1
+          echo "✅ install on an existing Podman install keeps it"
+
       - name: Upgrade keeps Podman
         run: |
           set -euo pipefail
@@ -156,73 +166,6 @@ jobs:
           $TL tools kubectl get events -A --sort-by=.lastTimestamp | tail -60 || true
           cat "$PARAMS" || true
           ls -l /run/podman /etc/containers/registries.conf.d /etc/systemd/system/podman.socket.d || true
-
-  podman-airgap:
-    name: Podman only (airgap)
-    # A full airgap install holds the file (18 GB) and its images twice, in
-    # Podman (60 GB) and in the cluster's registry (60 GB), and Podman's load
-    # buffers 70 GB more: past a standard runner's 145 GB disk on any engine.
-    runs-on: ubuntu-32-cores
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: ./go.mod
-      - uses: azure/setup-helm@v4
-
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
-            /usr/local/share/boost /usr/local/lib/node_modules /usr/share/swift /usr/local/.ghcup \
-            /usr/lib/jvm /opt/microsoft /opt/google /opt/az /usr/local/share/powershell /usr/local/share/chromium
-          # the runner's own Docker images; this job stops Docker anyway
-          sudo docker system prune --all --force --volumes > /dev/null
-          df -h / /mnt
-
-      - name: Build the installer and the local charts
-        run: |
-          make build-helm
-          go build -o tl .
-
-      - name: Use Podman only, storage on the big disk
-        run: |
-          sudo mkdir -p /etc/containers /mnt/containers
-          printf '[storage]\ndriver = "overlay"\ngraphroot = "/mnt/containers"\nrunroot = "/run/containers/storage"\n' | sudo tee /etc/containers/storage.conf
-          scripts/use-podman-only.sh
-
-      - name: Pack the airgap file on Podman
-        run: |
-          sudo mkdir -p /mnt/pack
-          # an admin packs; root may use Podman's socket without any setup
-          sudo ./tl pack --local -o /mnt/pack/tl.tar
-          sudo chmod 0644 /mnt/pack/tl.tar
-          ls -lh /mnt/pack/tl.tar
-          # start the install from an empty image store, so it loads the file
-          sudo podman rmi --all --force
-          df -h /mnt
-
-      - name: Install from the airgap file
-        run: |
-          set -euo pipefail
-          $TL install --airgap /mnt/pack/tl.tar --yes --data-dir /mnt/tensorleap
-          scripts/e2e-wait-pods.sh "$TL"
-          grep "^containerRuntime: podman$" /mnt/tensorleap/manifests/params.yaml
-          grep -rq "127.0.0.1:5699" /etc/containers/registries.conf.d/
-          # the load buffered on the big disk, next to Podman's images
-          grep -q '"TMPDIR=/mnt/containers/tmp"' /etc/systemd/system/podman.service.d/tensorleap.conf
-          curl -fsS -o /dev/null --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:4589/
-          echo "✅ airgap install on Podman"
-
-      - name: Diagnostics
-        if: failure()
-        run: |
-          df -h / /mnt || true
-          sudo podman ps -a || true
-          sudo podman images | head -50 || true
-          sudo journalctl -u podman.socket -u podman.service --no-pager | tail -100 || true
-          $TL tools kubectl get pods -A -o wide || true
-          $TL tools kubectl get events -A --sort-by=.lastTimestamp | tail -60 || true
 
   docker-and-podman:
     name: Docker and Podman both installed
