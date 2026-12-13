@@ -2,6 +2,7 @@ package docker
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"io"
 	"slices"
@@ -182,6 +183,33 @@ func TestSplitImagesByTags(t *testing.T) {
 			found, notFound := splitImagesByTags(wanted, local)
 			if !slices.Equal(found, wanted[:3]) || !slices.Equal(notFound, wanted[3:]) {
 				t.Fatalf("found %v, not found %v", found, notFound)
+			}
+		})
+	}
+}
+
+// Podman writes a decompressed copy of a gzipped archive next to the one it buffers.
+func TestGunzipIfCompressed(t *testing.T) {
+	var gz bytes.Buffer
+	w := gzip.NewWriter(&gz)
+	_, _ = w.Write([]byte("images.tar content"))
+	_ = w.Close()
+	for name, in := range map[string][]byte{"gzipped": gz.Bytes(), "plain": []byte("images.tar content"), "empty": nil} {
+		t.Run(name, func(t *testing.T) {
+			r, err := gunzipIfCompressed(bytes.NewReader(in))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := io.ReadAll(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "images.tar content"
+			if name == "empty" {
+				want = ""
+			}
+			if string(got) != want {
+				t.Errorf("got %q, want %q", got, want)
 			}
 		})
 	}

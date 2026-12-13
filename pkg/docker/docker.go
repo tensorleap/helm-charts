@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"bufio"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -57,6 +58,13 @@ func newDefaultClient() (Client, error) {
 
 func LoadingImages(dockerClient Client, reader io.Reader) error {
 	log.Info("Loading images...")
+	if IsPodman() {
+		plain, err := gunzipIfCompressed(reader)
+		if err != nil {
+			return fmt.Errorf("reading the images archive: %w", err)
+		}
+		reader = plain
+	}
 	res, err := dockerClient.ImageLoad(context.Background(), reader, false)
 	if err != nil {
 		return err
@@ -70,6 +78,22 @@ func LoadingImages(dockerClient Client, reader io.Reader) error {
 	log.Info("Images loaded")
 
 	return nil
+}
+
+// gunzipIfCompressed returns reader's content decompressed when it is gzipped.
+// Podman's API copies a whole image archive to its TMPDIR, then writes a
+// decompressed copy of a gzipped one before loading it; sending the plain
+// archive spares that copy, a third of the load's temporary space.
+func gunzipIfCompressed(reader io.Reader) (io.Reader, error) {
+	buffered := bufio.NewReader(reader)
+	magic, err := buffered.Peek(2)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	if len(magic) < 2 || magic[0] != 0x1f || magic[1] != 0x8b {
+		return buffered, nil
+	}
+	return gzip.NewReader(buffered)
 }
 
 const maxRetries = 3
