@@ -441,7 +441,7 @@ func initUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *Ins
 		log.Warnf("Failed to check NVIDIA GPU: %s", err)
 		if podmanGpuHost() {
 			return askGpuAfterRestart(gpus, gpuDevices, true,
-				"restart the machine: a driver installed or updated since the last restart doesn't answer until then")
+				"restart the machine (a driver installed or updated since the last restart doesn't answer until then)")
 		}
 		return askToContinueWithoutGPU(gpus, gpuDevices)
 	}

@@ -74,7 +74,7 @@ func askGpuAfterRestart(gpus *uint, gpuDevices *string, defaultGpu bool, todo st
 	}
 	useGpu := defaultGpu
 	prompt := survey.Confirm{
-		Message: "Install Tensorleap on the GPU? The GPU is usable only after a restart, so this stops here until then",
+		Message: "Install Tensorleap on the GPU? It works only after a restart, so the install stops here until then",
 		Default: defaultGpu,
 	}
 	if err := survey.AskOne(&prompt, &useGpu); err != nil {
