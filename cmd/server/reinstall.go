@@ -50,8 +50,11 @@ func RunReinstallCmd(cmd *cobra.Command, flags *ReinstallFlags, isAlreadyReinsta
 	flags.BeforeRun(cmd)
 	log.SetCommandName("reinstall")
 
-	// advisory only: says when Docker looks unusable, then goes on
-	warnIfDockerNotReady(cmd.Context())
+	ctx := cmd.Context()
+	// an engine that doesn't answer is advice only; a wrong engine stops here
+	if err := checkContainerEngine(ctx, flags.ContainerRuntime); err != nil {
+		return nil, err
+	}
 	if err := server.CheckDatasetVolumesAccess(flags.DatasetVolumes); err != nil {
 		return nil, err
 	}
@@ -76,7 +79,7 @@ func RunReinstallCmd(cmd *cobra.Command, flags *ReinstallFlags, isAlreadyReinsta
 		return nil, err
 	}
 
-	mnf, isAirgap, infraChart, serverChart, err := server.InitInstallationProcess(&flags.InstallationSourceFlags, previousMnf, false)
+	mnf, isAirgap, infraChart, serverChart, err := server.InitInstallationProcess(ctx, &flags.InstallationSourceFlags, previousMnf, false)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +89,6 @@ func RunReinstallCmd(cmd *cobra.Command, flags *ReinstallFlags, isAlreadyReinsta
 	}
 
 	log.SendCloudReport("info", "Starting install", "Starting", &map[string]interface{}{"manifest": mnf})
-	ctx := cmd.Context()
 
 	var result *server.InstallationResult
 	if isAlreadyReinstalled {

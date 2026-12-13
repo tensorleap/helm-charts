@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/AlecAivazis/survey/v2"
+	"github.com/tensorleap/helm-charts/pkg/docker"
 	"github.com/tensorleap/helm-charts/pkg/helm"
 	"github.com/tensorleap/helm-charts/pkg/k3d"
 	"github.com/tensorleap/helm-charts/pkg/local"
@@ -46,6 +47,9 @@ type InstallationParams struct {
 	DisabledAuth                bool                   `json:"disabledAuth,omitempty"`
 	IsAirgap                    bool                   `json:"isAirgap,omitempty"`
 	ImageCachingMethod          k3d.ImageCachingMethod `json:"imageCachingMethod,omitempty"`
+	// The container engine (Docker or Podman) the install runs on; every later
+	// command uses it. Missing in installs made before Podman support: Docker.
+	docker.Choice `json:",inline" yaml:",inline"`
 	TLSParams
 }
 
@@ -380,7 +384,17 @@ func AskInstallationParams(isAirgap bool) (*InstallationParams, error) {
 	return installationParams, nil
 }
 
+// InitUseGPU decides the GPUs the install uses: the flags, else the previous
+// install's, else the user's pick among the GPUs nvidia-smi lists. On Podman it
+// then makes sure Podman can give the cluster those GPUs (EnsurePodmanGpu).
 func InitUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *InstallationParams) error {
+	if err := initUseGPU(gpus, gpuDevices, useCpu, previousParams); err != nil {
+		return err
+	}
+	return EnsurePodmanGpu(*gpus, *gpuDevices)
+}
+
+func initUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *InstallationParams) error {
 	isCurrentGpuSettingsUnset := *gpus == 0 && *gpuDevices == ""
 
 	if useCpu {
@@ -425,6 +439,10 @@ func InitUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *Ins
 	availableDevices, err := checkNvidiaGPU()
 	if err != nil {
 		log.Warnf("Failed to check NVIDIA GPU: %s", err)
+		if podmanGpuHost() {
+			return askGpuAfterRestart(gpus, gpuDevices, true,
+				"restart the machine (a driver installed or updated since the last restart doesn't answer until then)")
+		}
 		return askToContinueWithoutGPU(gpus, gpuDevices)
 	}
 
@@ -438,7 +456,7 @@ func InitUseGPU(gpus *uint, gpuDevices *string, useCpu bool, previousParams *Ins
 	if noAvailableDevices {
 		*gpus = 0
 		*gpuDevices = ""
-		return nil
+		return askGpuWithoutDriver(gpus, gpuDevices)
 	}
 
 	return askForGpuSelection(availableDevices, gpus, gpuDevices)
@@ -526,7 +544,21 @@ func calcGpusUsed(gpus uint, gpuDevices string) string {
 }
 
 var checkNvidiaGPU = local.CheckNvidiaGPU
-var checkDockerNvidia2Driver = local.CheckDockerNvidia2Driver
+
+// checkDockerNvidia2Driver says whether the engine lists an NVIDIA runtime; it
+// only warns, so a slow answer must not hold up the install.
+var checkDockerNvidia2Driver = func() (bool, error) {
+	if docker.IsPodman() {
+		return true, nil // Podman has no NVIDIA runtime; EnsurePodmanGpu checks its CDI spec
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), docker.PREFLIGHT_PING_TIMEOUT)
+	defer cancel()
+	hasNvidia, err := docker.HasNvidiaRuntime(ctx)
+	if err == nil && !hasNvidia {
+		log.Warn("Missing the NVIDIA container runtime. Install nvidia-container-toolkit to enable GPU support.")
+	}
+	return hasNvidia, err
+}
 
 // The count follows the device list the NVIDIA plugin is given, so it always
 // matches what the cluster can actually schedule.

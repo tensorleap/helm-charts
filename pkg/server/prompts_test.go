@@ -19,9 +19,10 @@ var testGpus = []local.GPU{
 // reports, whether --yes was passed, and whether stdin is a terminal.
 func stubPromptEnv(t *testing.T, detected []local.GPU, detectErr error, useDefault, isTerminal bool) {
 	originalIsStdinTerminal := local.IsStdinTerminal
+	originalCheckNvidia2Driver := checkDockerNvidia2Driver
 	t.Cleanup(func() {
 		checkNvidiaGPU = local.CheckNvidiaGPU
-		checkDockerNvidia2Driver = local.CheckDockerNvidia2Driver
+		checkDockerNvidia2Driver = originalCheckNvidia2Driver
 		local.IsStdinTerminal = originalIsStdinTerminal
 	})
 	checkNvidiaGPU = func() ([]local.GPU, error) { return detected, detectErr }

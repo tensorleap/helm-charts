@@ -92,6 +92,8 @@ func IsNeedsToReinstall(ctx context.Context, mnf, previousMnf *manifest.Installa
 
 	shouldReinstall := isChartsRequiredReinstall || IsK3sImageChange || isAppVersionChanged || isInfraHelmChartParamsChanged || isCreateClusterParamsChanged || isInstallationModeChanged
 	if shouldReinstall {
+		log.VerboseLogger.Debugf("Reinstall required: charts=%v k3sImage=%v appVersion=%v infraValues=%v clusterParams=%v mode=%v",
+			isChartsRequiredReinstall, IsK3sImageChange, isAppVersionChanged, isInfraHelmChartParamsChanged, isCreateClusterParamsChanged, isInstallationModeChanged)
 		return true, nil
 	}
 

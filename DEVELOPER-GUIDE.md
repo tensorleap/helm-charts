@@ -170,7 +170,9 @@ shows when the RC is cut:
 3. **Install test.** `_install_server.yml` installs the RC with the CLI
    published for it (next section), through `install.sh` as an RC user does.
    When no CLI was published it uses the binary the dry run built, so the
-   installer code tested is still the one the RC carries.
+   installer code tested is still the one the RC carries. A second install
+   runs on a host with Podman and no Docker (`scripts/use-podman-only.sh`,
+   see `docs/PODMAN.md`).
 
 Where a failed check stops the run:
 

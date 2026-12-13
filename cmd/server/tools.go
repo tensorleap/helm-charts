@@ -6,6 +6,7 @@ import (
 
 	k3dcmd "github.com/k3d-io/k3d/v5/cmd"
 	"github.com/spf13/cobra"
+	"github.com/tensorleap/helm-charts/pkg/docker"
 	"github.com/tensorleap/helm-charts/pkg/k3d"
 	"github.com/tensorleap/helm-charts/pkg/local"
 	"github.com/tensorleap/helm-charts/pkg/log"
@@ -21,10 +22,34 @@ func NewToolCmd() *cobra.Command {
 		Long:  `3rd party tools to help manage local environment`,
 	}
 
-	cmd.AddCommand(k3dcmd.NewCmdK3d())
+	cmd.AddCommand(newTensorleapK3dCommand())
 	cmd.AddCommand(newTensorleapKubectlCommand())
 
 	return cmd
+}
+
+// newTensorleapK3dCommand is k3d's own CLI, pointed at the install's container
+// engine (Docker or Podman) before it runs.
+func newTensorleapK3dCommand() *cobra.Command {
+	k3dCmd := k3dcmd.NewCmdK3d()
+	origPreRunE := k3dCmd.PersistentPreRunE
+	origPreRun := k3dCmd.PersistentPreRun
+	k3dCmd.PersistentPreRun = nil
+	k3dCmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+		// the tensorleap group opens Podman's socket; a session from before the install lacks it
+		local.ActivateSharedGroup()
+		if err := docker.EnsureEngine(cmd.Context()); err != nil {
+			return err
+		}
+		if origPreRunE != nil {
+			return origPreRunE(cmd, args)
+		}
+		if origPreRun != nil {
+			origPreRun(cmd, args)
+		}
+		return nil
+	}
+	return k3dCmd
 }
 
 func newTensorleapKubectlCommand() *cobra.Command {

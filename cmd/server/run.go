@@ -34,7 +34,7 @@ func NewRunCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return nil
+			return server.ReapplyNodeLimits(cmd.Context())
 		},
 	}
 	return cmd

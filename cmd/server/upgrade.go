@@ -54,8 +54,10 @@ func (flags *UpgradeFlags) SetFlags(cmd *cobra.Command) {
 // Wrapper CLIs can use this to get server info for post-install actions like login.
 func RunUpgradeCmd(cmd *cobra.Command, flags *UpgradeFlags) (*server.InstallationResult, error) {
 	log.SetCommandName("upgrade")
-	// advisory only: says when Docker looks unusable, then goes on
-	warnIfDockerNotReady(cmd.Context())
+	// the install's engine; one that doesn't answer is advice only, a wrong one stops here
+	if err := checkInstalledContainerEngine(cmd.Context()); err != nil {
+		return nil, err
+	}
 	close, err := local.SetupInfra("upgrade")
 	if err != nil {
 		return nil, err
@@ -80,7 +82,7 @@ func RunUpgradeCmd(cmd *cobra.Command, flags *UpgradeFlags) (*server.Installatio
 
 	// upgrade always moves to the latest version (honoring an explicit
 	// --tag if given); never prompt to stay on the current version.
-	mnf, isAirgap, infraChart, serverChart, err := server.InitInstallationProcess(&flags.InstallationSourceFlags, previousMnf, true)
+	mnf, isAirgap, infraChart, serverChart, err := server.InitInstallationProcess(ctx, &flags.InstallationSourceFlags, previousMnf, true)
 	if err != nil {
 		return nil, err
 	}

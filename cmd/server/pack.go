@@ -54,7 +54,7 @@ func NewPackInstallationCmd() *cobra.Command {
 			}
 			defer outputFile.Close()
 
-			err = airgap.Pack(mnf, outputFile)
+			err = airgap.Pack(cmd.Context(), mnf, outputFile)
 			if err != nil {
 				return err
 			}

@@ -10,6 +10,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 
+	"github.com/tensorleap/helm-charts/pkg/docker"
 	"github.com/tensorleap/helm-charts/pkg/log"
 )
 
@@ -100,6 +101,6 @@ func hasDiskPressure(ctx context.Context, clientset kubernetes.Interface) bool {
 func emitDiskPressureWarning() {
 	log.Warn("Disk pressure detected.")
 	log.Warn("This may stall the installation.")
-	log.Warnf("If installation does not complete within a few minutes, consider increasing the disk space available to docker, and then retrying the installation.")
+	log.Warnf("If installation does not complete within a few minutes, consider increasing the disk space available to %s, and then retrying the installation.", docker.EngineName())
 	log.SendCloudReport("warning", "Disk pressure detected during installation", "Running", nil)
 }

@@ -18,13 +18,27 @@ on:
         required: false
         default: ''
         type: string
+      container_runtime:
+        description: 'Container engine to install on: docker (the runner default) or podman (Docker removed, no docker command)'
+        required: false
+        default: 'docker'
+        type: string
 
 jobs:
   install-server:
-    name: Install Tensorleap Server
+    name: Install Tensorleap Server (${{ inputs.container_runtime }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Checkout
+        if: ${{ inputs.container_runtime == 'podman' }}
+        uses: actions/checkout@v4
+
+      - name: Use Podman only
+        if: ${{ inputs.container_runtime == 'podman' }}
+        run: scripts/use-podman-only.sh
+        shell: bash
+
       - name: Download the leap-cli built by this run
         if: ${{ inputs.cli_artifact != '' }}
         uses: actions/download-artifact@v4

@@ -2,6 +2,7 @@ package docker
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"io"
 	"slices"
@@ -168,4 +169,48 @@ func TestDownloadDockerImages(t *testing.T) {
 			t.Errorf("saved %v, want the original names %v", fake.saved, images)
 		}
 	})
+}
+
+// Docker lists Docker Hub images without "docker.io/"; Podman keeps it. Both must count as present.
+func TestSplitImagesByTags(t *testing.T) {
+	wanted := []string{"rancher/k3s:v1.31.5-k3s1", "docker.io/library/busybox:1.36", "public.ecr.aws/tensorleap/engine:abc", "missing/image:1"}
+	cases := map[string][]image.Summary{
+		"docker": {{RepoTags: []string{"rancher/k3s:v1.31.5-k3s1", "busybox:1.36", "public.ecr.aws/tensorleap/engine:abc"}}},
+		"podman": {{RepoTags: []string{"docker.io/rancher/k3s:v1.31.5-k3s1", "docker.io/library/busybox:1.36", "public.ecr.aws/tensorleap/engine:abc"}}},
+	}
+	for name, local := range cases {
+		t.Run(name, func(t *testing.T) {
+			found, notFound := splitImagesByTags(wanted, local)
+			if !slices.Equal(found, wanted[:3]) || !slices.Equal(notFound, wanted[3:]) {
+				t.Fatalf("found %v, not found %v", found, notFound)
+			}
+		})
+	}
+}
+
+// Podman writes a decompressed copy of a gzipped archive next to the one it buffers.
+func TestGunzipIfCompressed(t *testing.T) {
+	var gz bytes.Buffer
+	w := gzip.NewWriter(&gz)
+	_, _ = w.Write([]byte("images.tar content"))
+	_ = w.Close()
+	for name, in := range map[string][]byte{"gzipped": gz.Bytes(), "plain": []byte("images.tar content"), "empty": nil} {
+		t.Run(name, func(t *testing.T) {
+			r, err := gunzipIfCompressed(bytes.NewReader(in))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := io.ReadAll(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "images.tar content"
+			if name == "empty" {
+				want = ""
+			}
+			if string(got) != want {
+				t.Errorf("got %q, want %q", got, want)
+			}
+		})
+	}
 }

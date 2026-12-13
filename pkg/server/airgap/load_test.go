@@ -1,6 +1,7 @@
 package airgap
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"testing"
@@ -14,7 +15,7 @@ func TestLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer file.Close()
-	manifest, _, _, err := Load(file)
+	manifest, _, _, err := Load(context.Background(), file)
 	if err != nil {
 		t.Fatal(err)
 	}

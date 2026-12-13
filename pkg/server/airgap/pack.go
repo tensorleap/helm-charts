@@ -2,6 +2,7 @@ package airgap
 
 import (
 	"archive/tar"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -14,7 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func Pack(mnf *manifest.InstallationManifest, outputFile io.Writer) error {
+func Pack(ctx context.Context, mnf *manifest.InstallationManifest, outputFile io.Writer) error {
 
 	tarWriter := tar.NewWriter(outputFile)
 	defer tarWriter.Close()
@@ -24,7 +25,7 @@ func Pack(mnf *manifest.InstallationManifest, outputFile io.Writer) error {
 		return err
 	}
 
-	err = AddImages(tarWriter, mnf)
+	err = AddImages(ctx, tarWriter, mnf)
 	if err != nil {
 		return err
 	}
@@ -75,8 +76,8 @@ func AddHelm(tarWriter *tar.Writer, chartMeta *manifest.HelmChartMeta, fileName 
 	return nil
 }
 
-func AddImages(tarWriter *tar.Writer, mnf *manifest.InstallationManifest) error {
-	dockerClient, err := docker.NewClient()
+func AddImages(ctx context.Context, tarWriter *tar.Writer, mnf *manifest.InstallationManifest) error {
+	dockerClient, err := docker.NewClient(ctx)
 	if err != nil {
 		return err
 	}
