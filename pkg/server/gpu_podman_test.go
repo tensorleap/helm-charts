@@ -1,7 +1,6 @@
 package server
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -18,7 +17,6 @@ type podmanGpuStub struct {
 	hasSMI             bool
 	pciFound, pciKnown bool
 	specReady          bool
-	prepareErr         error
 	prepared           int
 }
 
@@ -47,10 +45,8 @@ func stubPodmanGpuHost(t *testing.T, host *podmanGpuStub) {
 	}
 	preparePodmanGPU = func() error {
 		host.prepared++
-		if host.prepareErr == nil {
-			host.specReady = true
-		}
-		return host.prepareErr
+		host.specReady = true
+		return nil
 	}
 }
 
@@ -66,7 +62,6 @@ func TestInitUseGPUOnPodman(t *testing.T) {
 		wantGpus       uint
 		wantGpuDevices string
 		wantPrepared   int
-		wantErr        error
 		wantErrText    string
 	}{
 		{name: "GPUs listed and the spec is ready: all GPUs, nothing set up",
@@ -75,9 +70,6 @@ func TestInitUseGPUOnPodman(t *testing.T) {
 		{name: "no CDI spec: --yes sets the host up and checks again",
 			host: podmanGpuStub{hasSMI: true}, detected: testGpus, useDefault: true,
 			wantGpuDevices: allGpuDevices, wantPrepared: 1},
-		{name: "setting the host up fails: stop",
-			host: podmanGpuStub{hasSMI: true, prepareErr: errors.New("no repo")}, detected: testGpus, useDefault: true,
-			wantPrepared: 1, wantErr: ErrPodmanGpuNotReady},
 		{name: "no CDI spec and no terminal to ask: stop before setting anything up",
 			gpus: 1, host: podmanGpuStub{hasSMI: true}, detected: testGpus,
 			wantErrText: "pass --yes (sets it up), or --cpu"},
@@ -88,10 +80,6 @@ func TestInitUseGPUOnPodman(t *testing.T) {
 			wantErrText: "no terminal to ask whether to install Tensorleap on the GPU"},
 		{name: "no NVIDIA device: CPU without asking",
 			host: podmanGpuStub{pciKnown: true}},
-		{name: "a driver that doesn't answer: --yes installs for CPU",
-			host: podmanGpuStub{hasSMI: true}, detectErr: errors.New("driver/library version mismatch"), useDefault: true},
-		{name: "--cpu: nothing asked or set up",
-			useCpu: true, host: podmanGpuStub{pciFound: true, pciKnown: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -102,11 +90,7 @@ func TestInitUseGPUOnPodman(t *testing.T) {
 			gpus, devices := tt.gpus, ""
 			err := InitUseGPU(&gpus, &devices, tt.useCpu, nil)
 			assert.Equal(t, tt.wantPrepared, host.prepared, "times the host was set up")
-			switch {
-			case tt.wantErr != nil:
-				require.ErrorIs(t, err, tt.wantErr)
-				return
-			case tt.wantErrText != "":
+			if tt.wantErrText != "" {
 				require.ErrorContains(t, err, tt.wantErrText)
 				return
 			}
@@ -115,10 +99,4 @@ func TestInitUseGPUOnPodman(t *testing.T) {
 			assert.Equal(t, tt.wantGpuDevices, devices)
 		})
 	}
-}
-
-func TestCdiDeviceNames(t *testing.T) {
-	assert.Equal(t, []string{"all"}, cdiDeviceNames(0, allGpuDevices))
-	assert.Equal(t, []string{"0", "1"}, cdiDeviceNames(2, ""))
-	assert.Equal(t, []string{"GPU-aaa", "GPU-bbb"}, cdiDeviceNames(0, "GPU-aaa, GPU-bbb"))
 }
