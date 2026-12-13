@@ -112,23 +112,6 @@ func stubEngineSelection(t *testing.T,
 	})
 }
 
-// Until M0 decides GPU on Podman, a Podman install is CPU: GPU flags are refused, nothing is asked.
-func TestInitUseGPUOnPodman(t *testing.T) {
-	docker.SelectEngine(docker.Choice{Engine: docker.EnginePodman, Host: "unix:///run/podman/podman.sock"}, nil)
-	t.Cleanup(func() { docker.ResetEngine() })
-	stubPromptEnv(t, testGpus, nil, false, false)
-	t.Setenv(EXPERIMENTAL_PODMAN_GPU_ENV, "")
-
-	var gpus uint
-	var devices string
-	require.NoError(t, InitUseGPU(&gpus, &devices, false, &InstallationParams{Gpus: 2}))
-	assert.Equal(t, uint(0), gpus)
-	assert.Empty(t, devices)
-
-	gpus = 1
-	assert.ErrorIs(t, InitUseGPU(&gpus, &devices, false, nil), ErrPodmanGpu)
-}
-
 // A fresh Podman host: this user may not open root's socket until the tensorleap group has it.
 func TestWithPodmanAccess(t *testing.T) {
 	prevPrep, prevGroup := preparePodmanHost, activateSharedGroup

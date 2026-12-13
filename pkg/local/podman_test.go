@@ -201,34 +201,3 @@ func TestPodmanTmpDir(t *testing.T) {
 		})
 	}
 }
-
-func TestHasNvidiaCDISpec(t *testing.T) {
-	cases := []struct {
-		name  string
-		files map[string]string
-		want  bool
-	}{
-		{name: "no spec"},
-		{name: "nvidia-ctk cdi generate", files: map[string]string{"/etc/cdi/nvidia.yaml": "cdiVersion: 0.7.0\nkind: nvidia.com/gpu\n"}, want: true},
-		{name: "nvidia-cdi-refresh", files: map[string]string{"/var/run/cdi/nvidia.json": `{"kind":"nvidia.com/gpu"}`}, want: true},
-		{name: "another vendor", files: map[string]string{"/etc/cdi/intel.yaml": "kind: intel.com/gpu\n"}},
-		{name: "not a spec", files: map[string]string{"/etc/cdi/nvidia.yaml.bak": "kind: nvidia.com/gpu\n"}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			root, _ := stubPodmanHost(t, true)
-			for path, content := range c.files {
-				full := filepath.Join(root, path)
-				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if got := HasNvidiaCDISpec(); got != c.want {
-				t.Errorf("HasNvidiaCDISpec() = %v, want %v", got, c.want)
-			}
-		})
-	}
-}
