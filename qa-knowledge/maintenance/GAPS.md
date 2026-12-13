@@ -14,6 +14,19 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-13 — manual refresh (Podman install, stored CSV, engine evaluate perf)
+Reviewed: helm-charts `71624fac..61ca9062` (Podman support: `--container-runtime`, `pkg/docker`/`pkg/local/podman.go`, TLS DOCKER_HOST; chart 1.6.127 image-tag bump); engine `5a4b7b99..987cb80e` (#2735 evaluate-runtime perf: new env off-switch flags, Redis queue/blob store internals, ONNX session rework); node-server `2be600a7..5829767e` (new `/stored-csv` endpoints); web-ui `093ab07f..75371a7f` (CSV column picker, lazy Monaco/point-cloud, scatter-download retry, top-panel tweaks); leap-cli `a73dd25b..59ca5e83` (`leap server prepare` sets up Podman hosts, push/pull version icons); code-loader unchanged.
+Changed:
+- 02-components.md — `--container-runtime` flag; `/stored-csv` endpoints; engine evaluate-perf flags.
+- 09-job-catalog.md — stored-CSV export variant added to Samples CSV Export.
+- 05-testing-utils.md — note that k3d nodes are `podman ps` on Podman installs.
+Open gaps:
+- Engine #2735 (~80 files) rewrote Redis queue managers/blob store/ONNX session; 03-data-flows and 07 Redis key/queue names not line-by-line re-verified.
+- Podman specifics (rootful-only, CDI GPU spec, saved engine) summarized only; leap-cli `prepare` Podman setup not documented.
+- web-ui lazy-loading changes (Monaco/point-cloud) not checked against 06 selectors.
+
+---
+
 ## 2026-12-12 — manual refresh (Python packages folder feature)
 Reviewed: helm-charts `d9e39d01..71624fac` (`--python-packages-dir` installer flag, `global.pythonPackages` values, check-job template CM, engine/node-server/web-ui chart bumps); node-server `e75ad4ae..2be600a7` (new `python-packages/` module + controller, failure notifications, secret-setting masking, `listPodsByLabel`/`readPodContainerLogTail`); web-ui `9330a5cf..093ab07f` (PythonPackagesSettings page, PythonPackagesFailure notification card); engine, leap-cli, code-loader unchanged.
 Changed:
