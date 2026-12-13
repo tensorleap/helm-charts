@@ -16,15 +16,18 @@ For a new install, the order is:
 
 1. `--container-runtime docker|podman`, when given;
 2. `$DOCKER_HOST`, when set;
-3. Docker, when it is running;
+3. Docker, when it answers or is installed;
 4. rootful Podman at `/run/podman/podman.sock`.
 
 So a machine with both keeps using Docker unless you pass
-`--container-runtime podman`. An install made before Podman support has no
+`--container-runtime podman`. When Docker is installed but doesn't answer
+(stopped, or this user isn't in the `docker` group), the install says so; it
+doesn't move to Podman. An install made before Podman support has no
 saved engine and stays on Docker.
 
 To move an install to the other engine, uninstall it first: `install
---container-runtime` refuses while a cluster still runs on the saved engine.
+--container-runtime` refuses while a cluster still runs on the saved engine,
+or while that engine is installed but doesn't answer.
 
 ## Requirements
 
@@ -83,7 +86,7 @@ path: `sudo /usr/local/bin/leap server prepare`):
 | `/etc/systemd/system/podman.service.d/tensorleap.conf` | Sets `TMPDIR` to the `tmp` folder of Podman's image store (`graphroot` in `storage.conf`, by default `/var/lib/containers/storage/tmp`): Podman's API buffers a whole image archive in `TMPDIR` on load and save, so it goes on the disk sized for images, not a small `/tmp` or root disk. Points the service at the file below with `CONTAINERS_CONF_OVERRIDE`. |
 | `/etc/containers/tensorleap-api-service.conf` | Used only by the API service: no process limit on containers (`pids_limit = 0`, see below); container logs (`k8s-file`, 100 MB cap) and events in files, as Docker does, not journald. Podman 4's journald reader can fail with "unable to open a handle to the library", which ends the log stream k3d reads to see the node start. The `podman` command keeps the host's settings. |
 | `/etc/systemd/system/tensorleap-podman-restart.service` | Starts the cluster's containers after a reboot: Podman has no daemon to do it. A reboot also starts a cluster that `leap server stop` stopped. It applies the CPU limit again, and creates a missing bind-mount source (a dataset under `/tmp`, say) as Docker does: Podman won't start the container without it. |
-| `/etc/containers/registries.conf.d/tensorleap.conf` | Lets Podman push airgap images to the cluster's registry at `127.0.0.1:<registry-port>` over plain HTTP. Written for the default port 5699, and again at an airgap install with another `--registry-port`. Not written when your own `registries.conf` already allows it. |
+| `/etc/containers/registries.conf.d/tensorleap-<registry-port>.conf` | Lets Podman push airgap images to the cluster's registry at `127.0.0.1:<registry-port>` over plain HTTP. One file per port: `tensorleap-5699.conf` for the default port, and another when an airgap install uses another `--registry-port`. Not written when your own `registries.conf` already allows the port. |
 
 The installer adds local users to the `tensorleap` group, as it does for the
 data dir (see [MULTI-USER.md](../MULTI-USER.md)).

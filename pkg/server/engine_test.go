@@ -46,6 +46,8 @@ func TestSelectContainerEngine(t *testing.T) {
 		requested    string
 		saved        *docker.Choice
 		savedHasNode bool
+		savedErr     error // the saved engine doesn't answer
+		savedGone    bool  // and its program was removed
 		detected     docker.Choice
 		wantUsed     docker.Choice
 		wantDetectOf docker.Engine
@@ -57,6 +59,9 @@ func TestSelectContainerEngine(t *testing.T) {
 		{name: "flag matching the install", requested: "podman", saved: &podman, wantUsed: podman},
 		{name: "flag moving an install that is still there", requested: "podman", saved: &dockerDefault, savedHasNode: true, wantErr: ErrEngineInUse},
 		{name: "flag moving an uninstalled install", requested: "podman", saved: &dockerDefault, detected: podman, wantUsed: podman, wantDetectOf: docker.EnginePodman},
+		{name: "flag moving an install whose engine doesn't answer", requested: "podman", saved: &dockerDefault, savedErr: docker.ErrDockerNotRunning, wantErr: ErrEngineInUse},
+		{name: "flag moving an install whose engine was removed", requested: "podman", saved: &dockerDefault, savedErr: docker.ErrDockerNotRunning, savedGone: true,
+			detected: podman, wantUsed: podman, wantDetectOf: docker.EnginePodman},
 		{name: "unknown flag value", requested: "lxc", wantErr: errors.New("unknown container runtime")},
 	}
 	for _, c := range cases {
@@ -72,11 +77,11 @@ func TestSelectContainerEngine(t *testing.T) {
 				},
 				func(_ context.Context, saved docker.Choice) error { used = saved; return nil },
 				func(_ context.Context, requested docker.Engine) (docker.Choice, error) {
-					detectedFor = requested
+					detectedFor, used = requested, c.detected
 					return c.detected, nil
 				},
-				func(choice docker.Choice, err error) { used = choice },
-				func(context.Context, docker.Choice) (bool, error) { return c.savedHasNode, nil },
+				func(context.Context, docker.Choice) (bool, error) { return c.savedHasNode, c.savedErr },
+				func(docker.Engine) bool { return !c.savedGone },
 			)
 			err := SelectContainerEngine(context.Background(), c.requested)
 			if c.wantErr != nil {
@@ -96,19 +101,19 @@ func TestSelectContainerEngine(t *testing.T) {
 func stubEngineSelection(t *testing.T,
 	load func() (docker.Choice, bool, error),
 	useSaved func(context.Context, docker.Choice) error,
-	detect func(context.Context, docker.Engine) (docker.Choice, error),
-	sel func(docker.Choice, error),
+	sel func(context.Context, docker.Engine) (docker.Choice, error),
 	hasNode func(context.Context, docker.Choice) (bool, error),
+	installed func(docker.Engine) bool,
 ) {
 	t.Helper()
-	prev := []any{loadSavedEngine, useSavedEngine, detectEngine, selectEngine, engineHasNode}
-	loadSavedEngine, useSavedEngine, detectEngine, selectEngine, engineHasNode = load, useSaved, detect, sel, hasNode
+	prev := []any{loadSavedEngine, useSavedEngine, selectDetected, engineHasNode, engineInstalled}
+	loadSavedEngine, useSavedEngine, selectDetected, engineHasNode, engineInstalled = load, useSaved, sel, hasNode, installed
 	t.Cleanup(func() {
 		loadSavedEngine = prev[0].(func() (docker.Choice, bool, error))
 		useSavedEngine = prev[1].(func(context.Context, docker.Choice) error)
-		detectEngine = prev[2].(func(context.Context, docker.Engine) (docker.Choice, error))
-		selectEngine = prev[3].(func(docker.Choice, error))
-		engineHasNode = prev[4].(func(context.Context, docker.Choice) (bool, error))
+		selectDetected = prev[2].(func(context.Context, docker.Engine) (docker.Choice, error))
+		engineHasNode = prev[3].(func(context.Context, docker.Choice) (bool, error))
+		engineInstalled = prev[4].(func(docker.Engine) bool)
 	})
 }
 

@@ -119,24 +119,12 @@ func TestCreateMirrorFromManifestRewritesK3sImagesToTheMirror(t *testing.T) {
 	})
 }
 
-func TestParseDfOutput(t *testing.T) {
-	out := "Filesystem           1024-blocks    Used Available Capacity Mounted on\noverlay              345672852  98074428 229966016  30% /\n"
-	total, free, err := parseDfOutput(out)
-	if err != nil || total != 345672852 || free != 229966016 {
-		t.Fatalf("parseDfOutput = %d, %d, %v", total, free, err)
-	}
-	if _, _, err := parseDfOutput("df: /: No such file"); err == nil {
-		t.Fatal("parseDfOutput accepted output without a filesystem line")
-	}
-}
-
-// Upgrade compares the installed sync registries with the new ones and reinstalls when they differ.
+// Upgrade and install build the sync registries for the installed manifest and
+// the new one, and reinstall when they differ.
 func TestBuildZotSyncRegistriesIsStable(t *testing.T) {
 	mnf := &manifest.InstallationManifest{}
-	for _, img := range []string{"quay.io/keycloak/keycloak:1", "public.ecr.aws/tensorleap/engine:1", "public.ecr.aws/tensorleap/mirror/docker.io/library/mongo:7",
-		"public.ecr.aws/tensorleap/mirror/quay.io/minio/minio:1", "registry.k8s.io/ingress-nginx/controller:1", "docker.io/library/redis:7"} {
-		mnf.Images.ServerImages = append(mnf.Images.ServerImages, img)
-	}
+	mnf.Images.ServerImages = []string{"quay.io/keycloak/keycloak:1", "public.ecr.aws/tensorleap/engine:1", "public.ecr.aws/tensorleap/mirror/docker.io/library/mongo:7",
+		"public.ecr.aws/tensorleap/mirror/quay.io/minio/minio:1", "registry.k8s.io/ingress-nginx/controller:1", "docker.io/library/redis:7"}
 	first := BuildZotSyncRegistries(mnf)
 	for i := 0; i < 20; i++ {
 		if got := BuildZotSyncRegistries(mnf); !reflect.DeepEqual(got, first) {

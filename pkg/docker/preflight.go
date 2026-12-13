@@ -12,7 +12,11 @@ import (
 	"github.com/tensorleap/helm-charts/pkg/log"
 )
 
-const PREFLIGHT_PING_TIMEOUT = 10 * time.Second
+const (
+	PREFLIGHT_PING_TIMEOUT = 10 * time.Second
+	// DISABLE_DOCKER_CHECKS_ENV=true skips the engine checks, for a check that misreads a working engine.
+	DISABLE_DOCKER_CHECKS_ENV = "DISABLE_DOCKER_CHECKS"
+)
 
 // NotReadyError is what the engine checks return when the container engine looks
 // unusable. Its message is the whole line the user sees: what seems wrong, the
@@ -69,7 +73,7 @@ func notReadyError(engine Engine, err error) error {
 // it answers, and the user may talk to it. DISABLE_DOCKER_CHECKS=true skips it,
 // like the other engine checks.
 func CheckReady(ctx context.Context) error {
-	if os.Getenv("DISABLE_DOCKER_CHECKS") == "true" {
+	if os.Getenv(DISABLE_DOCKER_CHECKS_ENV) == "true" {
 		return nil
 	}
 	return EnsureEngine(ctx)

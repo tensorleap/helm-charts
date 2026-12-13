@@ -128,11 +128,11 @@ func TestPodmanRegistryIsInsecure(t *testing.T) {
 		want  bool
 	}{
 		{name: "nothing configured", want: false},
-		{name: "our drop-in", files: map[string]string{PODMAN_REGISTRIES_DROPIN: podmanRegistriesFile(5699).content}, want: true},
-		{name: "drop-in for another port", files: map[string]string{PODMAN_REGISTRIES_DROPIN: podmanRegistriesFile(5000).content}, want: false},
+		{name: "our drop-in", files: map[string]string{podmanRegistriesDropin(5699): podmanRegistriesFile(5699).content}, want: true},
+		{name: "drop-in for another port", files: map[string]string{podmanRegistriesDropin(5000): podmanRegistriesFile(5000).content}, want: false},
 		{name: "admin's v1 list", files: map[string]string{podmanRegistriesConf: "[registries.insecure]\nregistries = ['127.0.0.1:5699']\n"}, want: true},
 		{name: "later drop-in turns it off", files: map[string]string{
-			PODMAN_REGISTRIES_DROPIN:                       podmanRegistriesFile(5699).content,
+			podmanRegistriesDropin(5699):                   podmanRegistriesFile(5699).content,
 			podmanRegistriesConfDir + "/zz-hardening.conf": "[[registry]]\nlocation = \"127.0.0.1:5699\"\ninsecure = false\n",
 		}, want: false},
 	}
@@ -156,16 +156,36 @@ func TestPodmanRegistryIsInsecure(t *testing.T) {
 	}
 }
 
+// An airgap install with another --registry-port adds its own file: the next
+// install's host setup (for the default port) finds nothing to rewrite.
 func TestEnsurePodmanInsecureRegistry(t *testing.T) {
 	root, calls := stubPodmanHost(t, true)
-	if err := EnsurePodmanInsecureRegistry(5699); err != nil {
+	if err := PreparePodmanHost(5699); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _ := PodmanRegistryIsInsecure(5699); !ok {
-		t.Fatalf("127.0.0.1:5699 still not insecure; files under %s", root)
+	*calls = nil
+	if err := EnsurePodmanInsecureRegistry(6000); err != nil {
+		t.Fatal(err)
+	}
+	for _, port := range []uint{5699, 6000} {
+		if ok, _ := PodmanRegistryIsInsecure(port); !ok {
+			t.Fatalf("127.0.0.1:%d not insecure; files under %s", port, root)
+		}
 	}
 	if !slices.ContainsFunc(*calls, func(c []string) bool { return slices.Equal(c, []string{"try-restart", "podman.service"}) }) {
 		t.Errorf("Podman was not restarted to read the new setting; ran %v", *calls)
+	}
+
+	*calls = nil
+	writeRootFile = func(path, _ string) error { t.Errorf("rewrote %s", path); return nil }
+	if err := PreparePodmanHost(5699); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsurePodmanInsecureRegistry(6000); err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) != 0 {
+		t.Errorf("ran systemctl %v with nothing changed", *calls)
 	}
 }
 

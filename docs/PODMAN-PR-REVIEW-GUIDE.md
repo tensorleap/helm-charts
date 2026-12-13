@@ -60,9 +60,9 @@ follow the function names.
 
 | Milestone | Scope | Status |
 |---|---|---|
-| **M0: tests that decide scope** | Rootful CPU install on RHEL or Rocky 9 with SELinux enforcing (half a day). GPU on a multi-GPU machine, including selecting a single GPU (1 day). Rootless (1 day). | Not started |
-| **M1: full Podman support** | Linux, rootful Podman 4+, CPU, online and airgap, with no `docker` command on the machine | Not started |
-| **M2: GPU** | GPU on Podman: detection, selecting specific GPUs, allocation and isolation, as on Docker today | Decided explicitly from the M0 results and recorded in section 9. If the M0 test shows it's simple, it moves into M1 |
+| **M0: tests that decide scope** | Rootful CPU install on RHEL or Rocky 9 with SELinux enforcing (half a day). GPU on a multi-GPU machine, including selecting a single GPU (1 day). Rootless (1 day). | CPU and GPU done 2026-12-13 on EC2 (RHEL 9.8, Podman 5.8.2, SELinux enforcing; GPU on one Tesla T4, not a multi-GPU machine). Rootless not done |
+| **M1: full Podman support** | Linux, rootful Podman 4+, CPU, online and airgap, with no `docker` command on the machine | In review (`podman-support`) |
+| **M2: GPU** | GPU on Podman: detection, selecting specific GPUs, allocation and isolation, as on Docker today | Moved into M1 (section 9) |
 | **M3: rootless** | Rootless Podman. Wanted, not ruled out up front | Decided explicitly from the M0 results and recorded in section 9 |
 
 Not planned: Podman on macOS, Podman's native (libpod) API.
@@ -93,10 +93,9 @@ Not planned: Podman on macOS, Podman's native (libpod) API.
    instead of changing existing ones (CLAUDE.md, "External-facing stability").
 8. **Messages name the engine in use.** No "start Docker Desktop" or "join the
    docker group" hints when the engine is Podman.
-9. **GPU and rootless are decided explicitly from the M0 results,** and the
-   decision is recorded in section 9. Until then, M1 PRs don't turn either on:
-   GPU on Podman is refused with a clear message, and rootless gets a clear
-   "not supported yet".
+9. **Rootless is decided explicitly from the M0 results,** and the decision is
+   recorded in section 9. Until then, M1 PRs don't turn it on: rootless gets a
+   clear "not supported yet". GPU is decided: it is in M1 (section 9).
 10. **Same features on both engines.** Airgap, automatic resource sizing,
     every `--image-caching` method, dataset volumes and recovery after reboot
     work on Podman, or the PR says explicitly which one doesn't and why.
@@ -136,7 +135,7 @@ covers. "Where" is the expected location, not a rule.
 | F3 | Image-name matching accepts both `rancher/x:tag` (Docker) and `docker.io/rancher/x:tag` (Podman) | `pkg/docker/docker.go` `GetExistedAndNotExistedImages` (also used by `RemoveImages` and `pkg/server/airgap/load.go`) | Table test with tags in both styles. Without this, every airgap install on Podman reloads the whole image archive. |
 | F4 | On Podman airgap installs, check that `127.0.0.1:<registry-port>` is listed as an insecure registry. Docker allows plain HTTP to 127.0.0.0/8 by default; Podman doesn't | Preflight in `pkg/server` or `pkg/k3d` | Reads `/etc/containers/registries.conf` and `registries.conf.d/*.conf`. Respects `--registry-port` (default `DefaultRegistryPort` = 5699). Runs only for airgap, since the push into Zot happens only there (`pkg/server/install.go` `airgapBootstrap`). If the entry is missing, it names the file to create and suggests `sudo leap server prepare`. |
 | F5 | `--cpu-limit` works on Podman | `pkg/k3d/cluster.go` `applyCpuLimit` (after C1) | VM evidence: `podman inspect` shows the CPU limit on the node container. If Podman's API can't update a running container, the PR proposes a fallback and says what it is. |
-| F6 | Refuse GPU on Podman until the M0 GPU decision (skip this if M0 moves GPU into M1) | `pkg/server/installation_params.go` `InitUseGPU` | Message suggests `--cpu` or Docker. Docker GPU behavior unchanged. Test included. |
+| F6 | GPU on Podman as on Docker, with no setting: when Podman can't give the cluster the GPUs yet, the install asks, then sets up NVIDIA Container Toolkit and its CDI spec; a GPU whose driver is missing or doesn't answer gets a yes/no question that stops for a restart | `pkg/server/gpu_podman.go`, `pkg/local/nvidia.go` | Docker GPU behavior unchanged. Tests included. VM evidence: install, evaluate and upgrade on a GPU. |
 | F7 | Messages name the engine in use | `pkg/docker/preflight.go` errors, `pkg/k3d/registry.go` memory and disk messages | No Docker Desktop or docker-group hints on Podman. |
 | F8 | Automatic resource sizing and the disk checks read correct values from Podman | Memory: `pkg/server/install.go` (`Info().MemTotal`, used when `--cluster-memory-gb` is 0). Memory and disk checks: `pkg/k3d/registry.go` `CheckDockerRequirements` (`MemTotal`, `DockerRootDir`) | VM evidence: the detected memory matches the host, and the disk check looks at Podman's storage folder (normally `/var/lib/containers/storage`). |
 | F9 | Every `--image-caching` method works on Podman, or is refused with a clear message | `pkg/k3d` (`local-volume` is the Linux default, `docker-volume` uses an engine volume, `registry` is used for airgap) | Each method installs successfully on a VM, or the PR documents why one is refused. |
@@ -324,8 +323,7 @@ copy it over, and run `./leap-server install ...`.
 - A changed exported `pkg/server` signature.
 - Docker behavior changes, for example Podman chosen when both engines are
   installed.
-- GPU or rootless turned on for Podman before the M0 decision is recorded in
-  section 9.
+- Rootless turned on for Podman before its decision is recorded in section 9.
 - A feature that quietly doesn't work on Podman (airgap, resource sizing, an
   image-caching method, dataset volumes, recovery after reboot) without the PR
   saying so (rule 10).
@@ -339,9 +337,8 @@ copy it over, and run `./leap-server install ...`.
 
 The M0 tests must answer these questions, and the decision goes into section 9.
 
-- **GPU on Podman (M2).** Podman 5 added Docker-style `--gpus` through NVIDIA
-  CDI, so k3d's GPU request (k3d `translate.go:112`) may work. The M0 test must
-  show:
+- **GPU on Podman (M2).** Decided: moved into M1 (section 9). The M0 test was
+  to show:
   - detection works
   - `--gpus all` works
   - `--gpu-devices 1` exposes only GPU 1 (selection and isolation,
@@ -373,16 +370,16 @@ include the VM evidence that settles it.
 - [ ] Do they need GPU? This decides M2.
 
 **Decisions from M0 (fill in with the evidence)**
-- [ ] GPU on Podman: in M1 / M2 / deferred, because ...
+- [x] GPU on Podman: in M1, with no setting (product decision, 2026-12-13). Evidence on EC2 (one Tesla T4): install with CDI, an evaluate on the GPU, `install` again, upgrade, and the restart flow. Not verified: selecting one GPU on a multi-GPU host.
 - [ ] Rootless: M3 / deferred, because ...
 
 **Known only from reading code (confirm in M0 or in the PR that depends on it)**
-- [ ] k3s runs reliably inside rootful Podman with SELinux enforcing.
+- [x] k3s runs reliably inside rootful Podman with SELinux enforcing (EC2, RHEL 9.8).
 - [ ] Podman rejects the `"empty auth"` push header (F2).
-- [ ] Podman's Docker-compatible image load writes to a temp file first (H5).
-- [ ] `podman-restart.service` restarts containers with restart policy
-      `unless-stopped` (H4).
-- [ ] Podman's API can update the CPU limit of a running container (F5).
+- [x] Podman's Docker-compatible image load writes to a temp file first (H5): an 18.8 GB airgap file buffered 69 GB.
+- [x] `podman-restart.service` restarts containers with restart policy
+      `unless-stopped` (H4): not relied on; the installer adds its own restart unit.
+- [x] Podman's API can update the CPU limit of a running container (F5): through its own update endpoint; Podman 4 forgets it on restart, and a running GPU node can't be updated.
 - [ ] k3d's DNS fix (`FixDockerDns`, `K3D_FIX_DNS`) does no harm under
       Podman's DNS service (aardvark-dns) (T-9).
-- [ ] Podman honors k3d's GPU request and GPU selection (M2).
+- [x] Podman honors k3d's GPU request (M2): only in CDI form, which the installer sends. GPU selection on a multi-GPU host: not verified.

@@ -10,14 +10,13 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [master]
+    # any installer code can change what runs on Podman
     paths:
-      - pkg/docker/**
-      - pkg/k3d/**
-      - pkg/containerd/**
-      - pkg/local/podman*.go
-      - pkg/server/engine*.go
-      - pkg/server/install.go
-      - cmd/server/**
+      - main.go
+      - go.mod
+      - go.sum
+      - pkg/**
+      - cmd/**
       - scripts/use-podman-only.sh
       - scripts/e2e-wait-pods.sh
       - .github/workflows/podman_e2e.yml
@@ -70,7 +69,7 @@ jobs:
       - name: Check the install
         run: |
           set -euo pipefail
-          ! command -v docker
+          if command -v docker; then echo "::error::a docker command is on PATH"; exit 1; fi
           grep "^containerRuntime: podman$" "$PARAMS"
           grep "^containerHost: unix:///run/podman/podman.sock$" "$PARAMS"
           test "$(sudo stat -c %G /run/podman/podman.sock)" = tensorleap  # this shell predates the group
@@ -194,7 +193,7 @@ jobs:
           $TL install --local --yes
           scripts/e2e-wait-pods.sh "$TL"
           grep "^containerRuntime: docker$" "$PARAMS"
-          ! grep -q "^containerHost:" "$PARAMS"
+          if grep "^containerHost:" "$PARAMS"; then echo "::error::the Docker install saved a container host"; exit 1; fi
           docker ps --format '{{.Names}}' | grep -x "$NODE"
           test -z "$(sudo podman ps -aq)"
           echo "✅ Docker kept as the engine with both installed"

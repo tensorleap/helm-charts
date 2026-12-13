@@ -32,8 +32,10 @@ const (
 	// handle to the library"), which ends the log stream k3d reads to see the node
 	// start, and k3s floods the journal. The podman command keeps the host's settings.
 	PODMAN_SERVICE_CONTAINERS_CONF = "/etc/containers/tensorleap-api-service.conf"
-	// The airgap install pushes into the cluster's Zot over plain HTTP.
-	PODMAN_REGISTRIES_DROPIN = "/etc/containers/registries.conf.d/tensorleap.conf"
+	// The airgap install pushes into the cluster's Zot over plain HTTP. One file
+	// per registry port, so installs with another --registry-port don't
+	// rewrite each other's (and restart Podman every time).
+	PODMAN_REGISTRIES_DROPIN_FORMAT = "/etc/containers/registries.conf.d/tensorleap-%d.conf"
 
 	podmanRegistriesConf    = "/etc/containers/registries.conf"
 	podmanRegistriesConfDir = "/etc/containers/registries.conf.d"
@@ -88,8 +90,12 @@ func podmanHostFiles(podmanPath, tmpDir string) []hostFile {
 }
 
 func podmanRegistriesFile(registryPort uint) hostFile {
-	return hostFile{PODMAN_REGISTRIES_DROPIN, "# Written by Tensorleap: the cluster's local registry serves plain HTTP.\n" +
+	return hostFile{podmanRegistriesDropin(registryPort), "# Written by Tensorleap: the cluster's local registry serves plain HTTP.\n" +
 		"[[registry]]\nlocation = \"" + localRegistry(registryPort) + "\"\ninsecure = true\n"}
+}
+
+func podmanRegistriesDropin(registryPort uint) string {
+	return fmt.Sprintf(PODMAN_REGISTRIES_DROPIN_FORMAT, registryPort)
 }
 
 func localRegistry(registryPort uint) string {
@@ -183,7 +189,7 @@ func EnsurePodmanInsecureRegistry(registryPort uint) error {
 	}
 	// a running Podman service may hold the old settings
 	if err := runSystemctl("try-restart", "podman.service"); err != nil {
-		return fmt.Errorf("restarting Podman to read %s: %w", PODMAN_REGISTRIES_DROPIN, err)
+		return fmt.Errorf("restarting Podman to read %s: %w", podmanRegistriesDropin(registryPort), err)
 	}
 	return nil
 }
