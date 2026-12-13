@@ -1,9 +1,11 @@
 package docker
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -79,12 +81,59 @@ var (
 	ErrEngineNotRequestedType = errors.New("DOCKER_HOST points to a different container engine")
 )
 
-// state is the engine this process uses. It is set once, by SelectEngine at the
+// state is the engine this process uses. It is set by SelectDetected at the
 // start of install and reinstall, or lazily by EnsureEngine from the saved choice.
 var state struct {
 	mu     sync.Mutex
 	choice *Choice
 	err    error
+	// again makes the same choice once more after a *NotReadyError, so an
+	// engine that starts while the command runs (Docker Desktop still starting)
+	// is used by the next engine call. nil keeps err for good.
+	again func(context.Context) (Choice, error)
+}
+
+// userEnv is DOCKER_HOST and DOCKER_SOCK as the user set them, kept from before
+// use first changes them. Every new choice starts again from them, so a Docker
+// choice made after a Podman one doesn't keep talking to Podman's socket.
+var userEnv struct {
+	mu               sync.Mutex
+	saved            bool
+	host, sock       string
+	hostSet, sockSet bool
+}
+
+// restoreUserEnv puts DOCKER_HOST and DOCKER_SOCK back as the user set them.
+func restoreUserEnv() {
+	userEnv.mu.Lock()
+	defer userEnv.mu.Unlock()
+	if !userEnv.saved {
+		userEnv.host, userEnv.hostSet = os.LookupEnv(DOCKER_HOST_ENV)
+		userEnv.sock, userEnv.sockSet = os.LookupEnv(DOCKER_SOCK_ENV)
+		userEnv.saved = true
+		return
+	}
+	setOrUnsetEnv(DOCKER_HOST_ENV, userEnv.host, userEnv.hostSet)
+	setOrUnsetEnv(DOCKER_SOCK_ENV, userEnv.sock, userEnv.sockSet)
+}
+
+// forgetUserEnv restores the user's values and forgets them, so the next choice reads them afresh.
+func forgetUserEnv() {
+	userEnv.mu.Lock()
+	defer userEnv.mu.Unlock()
+	if userEnv.saved {
+		setOrUnsetEnv(DOCKER_HOST_ENV, userEnv.host, userEnv.hostSet)
+		setOrUnsetEnv(DOCKER_SOCK_ENV, userEnv.sock, userEnv.sockSet)
+	}
+	userEnv.saved = false
+}
+
+func setOrUnsetEnv(name, value string, set bool) {
+	if set {
+		_ = os.Setenv(name, value)
+		return
+	}
+	_ = os.Unsetenv(name)
 }
 
 // SelectedEngine returns the engine this process uses, if one was chosen.
@@ -115,56 +164,93 @@ func IsPodman() bool {
 
 // EnsureEngine makes this process use the install's engine: the saved choice
 // when there is an install, Docker for installs made before the choice was
-// saved, and otherwise the engine found on this machine. It runs once; later
-// calls return the first outcome.
+// saved, and otherwise the engine found on this machine. Once chosen, later
+// calls keep it. An engine that isn't ready (*NotReadyError) is checked again on
+// the next call; any other failure is returned again.
 func EnsureEngine(ctx context.Context) error {
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.choice != nil || state.err != nil {
+	if state.choice != nil {
+		return nil
+	}
+	if state.err != nil && state.again == nil {
 		return state.err
 	}
-	saved, found, err := LoadSavedChoice()
-	if err != nil {
-		state.err = err
+	choose := state.again
+	if choose == nil {
+		saved, found, err := LoadSavedChoice()
+		if err != nil {
+			state.err = err
+			return err
+		}
+		choose = func(ctx context.Context) (Choice, error) {
+			if found {
+				return verifySaved(ctx, saved)
+			}
+			return Detect(ctx, "")
+		}
+	}
+	choice, err := choose(ctx)
+	return settle(choice, err, choose)
+}
+
+// SelectDetected detects the engine for requested ("" for no preference) and
+// makes this process use it (install, reinstall). After a *NotReadyError, the
+// next engine call detects again for the same request.
+func SelectDetected(ctx context.Context, requested Engine) (Choice, error) {
+	choose := func(ctx context.Context) (Choice, error) { return Detect(ctx, requested) }
+	choice, err := choose(ctx)
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if err := settle(choice, err, choose); err != nil {
+		return Choice{}, err
+	}
+	return *state.choice, nil
+}
+
+// SelectEngine sets the engine for this process explicitly. A failure is kept,
+// so later engine calls report it rather than choose again.
+func SelectEngine(choice Choice, err error) {
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	_ = settle(choice, err, nil)
+}
+
+// settle records how a choice came out. With DISABLE_DOCKER_CHECKS=true an
+// engine that looks not ready is used anyway through Docker's own resolution,
+// as before Podman support: the checks may misread a working engine. Callers
+// hold state.mu.
+func settle(choice Choice, err error, again func(context.Context) (Choice, error)) error {
+	var notReady *NotReadyError
+	switch {
+	case err == nil:
+	case errors.As(err, &notReady) && os.Getenv(DISABLE_DOCKER_CHECKS_ENV) == "true":
+		log.VerboseLogger.Debugf("container engine checks are off; using Docker's own resolution despite: %v", err)
+		choice = Choice{Engine: EngineDocker}
+	case errors.As(err, &notReady):
+		state.choice, state.err, state.again = nil, err, again
+		return err
+	default:
+		state.choice, state.err, state.again = nil, err, nil
 		return err
 	}
-	var choice Choice
-	if found {
-		choice, err = verifySaved(ctx, saved)
-	} else {
-		choice, err = Detect(ctx, "")
-	}
-	if err != nil {
-		state.err = err
-		return err
-	}
+	state.err, state.again = nil, nil
 	use(choice)
 	return nil
 }
 
-// SelectEngine sets the engine for this process explicitly (install, reinstall).
-// A failure is kept, so later engine calls report it rather than detect again,
-// which could land on a different engine.
-func SelectEngine(choice Choice, err error) {
-	state.mu.Lock()
-	defer state.mu.Unlock()
-	if err != nil {
-		state.choice, state.err = nil, err
-		return
-	}
-	state.err = nil
-	use(choice)
-}
-
-// ResetEngine forgets the process engine, so the next engine call chooses again (tests).
+// ResetEngine forgets the process engine and gives the user's DOCKER_HOST and
+// DOCKER_SOCK back, so the next engine call chooses again.
 func ResetEngine() {
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	state.choice, state.err = nil, nil
+	state.choice, state.err, state.again = nil, nil, nil
+	forgetUserEnv()
 }
 
 // use points the Docker client and k3d at the choice. Callers hold state.mu.
 func use(choice Choice) {
+	restoreUserEnv()
 	if choice.Host != "" {
 		_ = os.Setenv(DOCKER_HOST_ENV, choice.Host)
 		if path, ok := unixSocketPath(choice.Host); ok && os.Getenv(DOCKER_SOCK_ENV) == "" {
@@ -211,12 +297,16 @@ func LoadSavedChoice() (choice Choice, found bool, err error) {
 // UseSaved makes this process use a saved choice, after checking the engine
 // behind it is the one the install was made with.
 func UseSaved(ctx context.Context, saved Choice) error {
-	choice, err := verifySaved(ctx, saved)
-	SelectEngine(choice, err)
-	return err
+	choose := func(ctx context.Context) (Choice, error) { return verifySaved(ctx, saved) }
+	choice, err := choose(ctx)
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	return settle(choice, err, choose)
 }
 
 func verifySaved(ctx context.Context, saved Choice) (Choice, error) {
+	// a Docker install follows the user's DOCKER_HOST, not one this process set
+	restoreUserEnv()
 	identified, err := identify(ctx, saved.Host)
 	if err != nil {
 		return Choice{}, notReadyError(saved.Engine, err)
@@ -233,6 +323,8 @@ func verifySaved(ctx context.Context, saved Choice) (Choice, error) {
 // rootful Podman's socket. When both Docker and Podman answer, Docker wins, so
 // machines that ran Docker keep it.
 func Detect(ctx context.Context, requested Engine) (Choice, error) {
+	// a choice this process made earlier is not the user's DOCKER_HOST
+	restoreUserEnv()
 	if host := os.Getenv(DOCKER_HOST_ENV); host != "" {
 		identified, err := identify(ctx, host)
 		if err != nil {
@@ -257,6 +349,11 @@ func Detect(ctx context.Context, requested Engine) (Choice, error) {
 		if requested == EngineDocker {
 			return Choice{}, notReadyError(EngineDocker, err)
 		}
+		// Docker wins when both are installed, also when it doesn't answer: say
+		// why, rather than move this machine to Podman
+		if dockerInstalled() {
+			return Choice{}, dockerNotReady(err)
+		}
 		dockerErr = err
 	}
 
@@ -276,15 +373,55 @@ func Detect(ctx context.Context, requested Engine) (Choice, error) {
 		return Choice{}, notReadyError(EngineDocker, dockerErr)
 	}
 	// Podman installed with its socket off (the default) is not "no engine"
-	if _, podmanErr := lookPath("podman"); podmanErr == nil && goos == "linux" {
-		if _, dockerErr := lookPath("docker"); dockerErr != nil {
-			return Choice{}, ErrPodmanNotRunning
-		}
+	if podmanInstalled() {
+		return Choice{}, ErrPodmanNotRunning
 	}
 	return Choice{}, ErrNoEngine
 }
 
 var lookPath = exec.LookPath
+
+// EngineInstalled tells whether engine's program is on this machine. Podman's
+// docker program (the podman-docker package) doesn't count as Docker.
+func EngineInstalled(engine Engine) bool {
+	if engine == EnginePodman {
+		_, err := lookPath("podman")
+		return err == nil
+	}
+	return dockerInstalled()
+}
+
+func dockerInstalled() bool {
+	path, err := lookPath("docker")
+	return err == nil && !isPodmanDockerScript(path)
+}
+
+func podmanInstalled() bool {
+	return goos == "linux" && EngineInstalled(EnginePodman)
+}
+
+// isPodmanDockerScript tells whether the docker program at path is the script
+// podman-docker installs, which runs podman. Docker's own is a binary.
+func isPodmanDockerScript(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	head := make([]byte, 512)
+	n, _ := io.ReadFull(f, head)
+	return bytes.HasPrefix(head[:n], []byte("#!")) && bytes.Contains(head[:n], []byte("podman"))
+}
+
+// dockerNotReady says why an installed Docker doesn't answer, and points to
+// Podman when this machine has it too.
+func dockerNotReady(err error) error {
+	notReady := notReadyError(EngineDocker, err)
+	if podmanInstalled() {
+		return fmt.Errorf("%w (Podman is installed too: to install on it, pass --container-runtime podman)", notReady)
+	}
+	return notReady
+}
 
 type identifiedEngine struct {
 	engine   Engine

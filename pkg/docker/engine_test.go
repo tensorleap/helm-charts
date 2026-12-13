@@ -60,15 +60,16 @@ func stubEngines(t *testing.T, engines map[string]fakeEngine) {
 func TestDetect(t *testing.T) {
 	noPermission := fmt.Errorf("connect: %w", syscall.EACCES)
 	cases := []struct {
-		name       string
-		engines    map[string]fakeEngine
-		dockerHost string
-		requested  Engine
-		rootless   bool     // a rootless Podman socket exists for this user
-		commands   []string // commands on PATH
-		goos       string
-		want       Choice
-		wantErr    error
+		name         string
+		engines      map[string]fakeEngine
+		dockerHost   string
+		requested    Engine
+		rootless     bool     // a rootless Podman socket exists for this user
+		commands     []string // commands on PATH
+		podmanDocker bool     // the docker command is podman-docker's script
+		goos         string
+		want         Choice
+		wantErr      error
 	}{
 		{name: "docker only", engines: map[string]fakeEngine{"": {engine: EngineDocker}},
 			want: Choice{Engine: EngineDocker}},
@@ -90,8 +91,14 @@ func TestDetect(t *testing.T) {
 			requested: EnginePodman, wantErr: ErrEngineNotRequestedType},
 		{name: "nothing answers", engines: map[string]fakeEngine{}, wantErr: ErrNoEngine},
 		{name: "podman installed, its socket off", engines: map[string]fakeEngine{}, commands: []string{"podman"}, wantErr: ErrPodmanNotRunning},
-		{name: "docker and podman installed, neither answers", engines: map[string]fakeEngine{}, commands: []string{"podman", "docker"}, wantErr: ErrNoEngine},
+		{name: "docker and podman installed, neither answers", engines: map[string]fakeEngine{}, commands: []string{"podman", "docker"}, wantErr: ErrDockerNotRunning},
+		{name: "docker installed but stopped, podman answers: docker is reported", engines: map[string]fakeEngine{podmanHost: {engine: EnginePodman}},
+			commands: []string{"docker", "podman"}, wantErr: ErrDockerNotRunning},
 		{name: "docker not usable by this user", engines: map[string]fakeEngine{"": {err: noPermission}}, wantErr: ErrDockerNoPermission},
+		{name: "docker and podman both closed to this user: docker is reported", engines: map[string]fakeEngine{"": {err: noPermission}, podmanHost: {err: noPermission}},
+			commands: []string{"docker", "podman"}, wantErr: ErrDockerNoPermission},
+		{name: "podman-docker's docker command, podman's socket off", engines: map[string]fakeEngine{}, commands: []string{"docker", "podman"}, podmanDocker: true,
+			wantErr: ErrPodmanNotRunning},
 		{name: "rootless podman only", engines: map[string]fakeEngine{}, rootless: true, wantErr: ErrPodmanRootless},
 		{name: "rootless podman through DOCKER_HOST", dockerHost: "unix:///run/user/1000/podman/podman.sock",
 			engines: map[string]fakeEngine{"unix:///run/user/1000/podman/podman.sock": {engine: EnginePodman, rootless: true}}, wantErr: ErrPodmanRootless},
@@ -101,11 +108,18 @@ func TestDetect(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			stubEngines(t, c.engines)
 			t.Setenv(DOCKER_HOST_ENV, c.dockerHost)
+			dockerScript := filepath.Join(t.TempDir(), "docker")
+			if err := os.WriteFile(dockerScript, []byte("#!/bin/sh\nexec /usr/bin/podman \"$@\"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
 			lookPath = func(file string) (string, error) {
-				if slices.Contains(c.commands, file) {
-					return "/usr/bin/" + file, nil
+				switch {
+				case !slices.Contains(c.commands, file):
+					return "", exec.ErrNotFound
+				case file == "docker" && c.podmanDocker:
+					return dockerScript, nil
 				}
-				return "", exec.ErrNotFound
+				return "/usr/bin/" + file, nil
 			}
 			if c.goos != "" {
 				goos = c.goos
@@ -188,6 +202,46 @@ func TestEnsureEngineUsesTheSavedEngine(t *testing.T) {
 				t.Errorf("DOCKER_SOCK = %q, want %q for k3d's tools container", os.Getenv(DOCKER_SOCK_ENV), PODMAN_ROOTFUL_SOCKET)
 			}
 		})
+	}
+}
+
+// Docker Desktop may still be starting when the install checks it: a later engine call checks again.
+func TestEngineNotReadyIsCheckedAgain(t *testing.T) {
+	engines := map[string]fakeEngine{}
+	stubEngines(t, engines)
+	if err := EnsureEngine(context.Background()); !errors.Is(err, ErrNoEngine) {
+		t.Fatalf("EnsureEngine = %v, want %v", err, ErrNoEngine)
+	}
+	engines[""] = fakeEngine{engine: EngineDocker}
+	if err := EnsureEngine(context.Background()); err != nil {
+		t.Fatalf("EnsureEngine after Docker started = %v", err)
+	}
+
+	ResetEngine()
+	delete(engines, "")
+	t.Setenv(DISABLE_DOCKER_CHECKS_ENV, "true")
+	if err := EnsureEngine(context.Background()); err != nil {
+		t.Fatalf("EnsureEngine with the checks off = %v, want Docker's own resolution", err)
+	}
+	if got, _ := SelectedChoice(); got != (Choice{Engine: EngineDocker}) {
+		t.Errorf("chose %+v with the checks off, want Docker's own resolution", got)
+	}
+}
+
+// leap-cli reads the installed version (on the saved Podman install) before it
+// installs; moving to Docker must not see that Podman socket as the user's DOCKER_HOST.
+func TestDockerChosenAfterPodmanUsesTheUsersDockerHost(t *testing.T) {
+	stubEngines(t, map[string]fakeEngine{"": {engine: EngineDocker}, podmanHost: {engine: EnginePodman}})
+	SelectEngine(Choice{Engine: EnginePodman, Host: podmanHost}, nil)
+	if os.Getenv(DOCKER_HOST_ENV) != podmanHost {
+		t.Fatalf("DOCKER_HOST = %q after choosing Podman", os.Getenv(DOCKER_HOST_ENV))
+	}
+	got, err := SelectDetected(context.Background(), EngineDocker)
+	if err != nil || got != (Choice{Engine: EngineDocker}) {
+		t.Fatalf("SelectDetected(docker) = %+v, %v", got, err)
+	}
+	if host, sock := os.Getenv(DOCKER_HOST_ENV), os.Getenv(DOCKER_SOCK_ENV); host != "" || sock != "" {
+		t.Errorf("DOCKER_HOST = %q, DOCKER_SOCK = %q; want the user's (unset)", host, sock)
 	}
 }
 

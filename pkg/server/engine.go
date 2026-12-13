@@ -19,8 +19,8 @@ var ErrEngineInUse = errors.New("tensorleap is installed on a different containe
 var (
 	loadSavedEngine = docker.LoadSavedChoice
 	useSavedEngine  = docker.UseSaved
-	detectEngine    = docker.Detect
-	selectEngine    = docker.SelectEngine
+	selectDetected  = docker.SelectDetected
+	engineInstalled = docker.EngineInstalled
 	engineHasNode   = func(ctx context.Context, choice docker.Choice) (bool, error) {
 		return docker.HasContainer(ctx, choice, k3d.CONTAINER_NAME)
 	}
@@ -31,7 +31,8 @@ var (
 // SelectContainerEngine picks the container engine for install and reinstall,
 // and makes every later engine call in this process use it. The order is:
 //  1. requested (--container-runtime), which may differ from the existing
-//     install's engine only when no cluster is left on that engine;
+//     install's engine only when no cluster is left on that engine, or that
+//     engine was removed from the machine;
 //  2. the engine the existing install was made with (Docker for installs made
 //     before the choice was saved);
 //  3. $DOCKER_HOST, then Docker, then rootful Podman, so Docker wins when both
@@ -39,7 +40,7 @@ var (
 //
 // It never quietly switches engines. Errors other than *docker.NotReadyError
 // must stop the command; a NotReadyError may be shown as advice, and every
-// later engine call returns it again.
+// later engine call checks the engine again.
 func SelectContainerEngine(ctx context.Context, requested string) error {
 	return withPodmanAccess(func() error { return selectContainerEngine(ctx, requested) })
 }
@@ -59,16 +60,19 @@ func selectContainerEngine(ctx context.Context, requested string) error {
 	if found {
 		inUse, err := engineHasNode(ctx, saved)
 		switch {
+		case err != nil && engineInstalled(saved.Engine):
+			// its cluster comes back with it: a second cluster on the same ports and data
+			return fmt.Errorf("%w: could not reach %s to check whether it still runs there (%v); start %s and retry, or run `leap server uninstall` first to move it to %s",
+				ErrEngineInUse, saved.Engine.DisplayName(), err, saved.Engine.DisplayName(), requestedEngine.DisplayName())
 		case err != nil:
-			log.Warnf("Could not reach %s, which the existing install runs on (%v); installing on %s",
-				saved.Engine.DisplayName(), err, requestedEngine.DisplayName())
+			log.Warnf("%s, which the existing install ran on, is no longer installed; installing on %s",
+				saved.Engine.DisplayName(), requestedEngine.DisplayName())
 		case inUse:
 			return fmt.Errorf("%w: it runs on %s; run `leap server uninstall` first to move it to %s",
 				ErrEngineInUse, saved.Engine.DisplayName(), requestedEngine.DisplayName())
 		}
 	}
-	choice, err := detectEngine(ctx, requestedEngine)
-	selectEngine(choice, err)
+	choice, err := selectDetected(ctx, requestedEngine)
 	if err == nil {
 		log.Infof("Using %s", choice.Engine.DisplayName())
 	}
