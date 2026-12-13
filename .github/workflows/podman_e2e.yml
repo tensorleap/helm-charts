@@ -159,7 +159,10 @@ jobs:
 
   podman-airgap:
     name: Podman only (airgap)
-    runs-on: ubuntu-24.04
+    # A full airgap install holds the file (18 GB) and its images twice, in
+    # Podman (60 GB) and in the cluster's registry (60 GB), and Podman's load
+    # buffers 70 GB more: past a standard runner's 145 GB disk on any engine.
+    runs-on: ubuntu-32-cores
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4

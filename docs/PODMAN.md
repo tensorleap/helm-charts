@@ -93,9 +93,11 @@ Podman, imports the cluster's bootstrap images, and pushes the rest into the
 cluster's registry, as on Docker.
 
 Unlike Docker, Podman's API copies a whole image archive to a temporary file
-before it loads or sends it, and decompresses it to another one. Loading the
-airgap file needs about three times its size free next to Podman's images, on
-top of the images themselves (an 18 GB file used 54 GB of temporary space). `leap server pack`
+before it loads or sends it. The installer sends it uncompressed, sparing
+Podman a second, decompressed copy, so loading the airgap file needs free space
+for the uncompressed archive next to Podman's images, on top of the images
+themselves: an 18.8 GB file buffered 69 GB (Docker streams the load and needs
+none). `leap server pack`
 on Podman needs free space for the uncompressed images in the Podman service's
 `TMPDIR` (`/tmp` unless `leap server prepare` or an install set it), besides the
 output file.
