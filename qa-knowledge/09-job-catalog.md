@@ -417,6 +417,12 @@ sample-viewer grid surface with Streaming Samples Vis above.
   closes the point-in-time (no orphaned PIT); a page error ends the response
   as a stream error, not a silently-truncated file; 413/429 surface in the
   download panel, not as a file.
+- **Stored CSV variant (`/stored-csv`, `node-server/src/storedCsv/`):** for CSVs
+  an engine job already wrote to project storage (e.g. insights/balancing/
+  splitting outputs). `getStoredCsvColumns` lists a file's columns + defaults;
+  `exportStoredCsv` streams it keeping only the chosen `columns` (path must be
+  `.csv`, `.csv.zip` or `.csv.tar.gz` inside the project, else `UserError`).
+  It acquires the same `acquireExportSlot` as the samples export (same 429).
 
 ---
 

@@ -1,36 +1,36 @@
 {
   "_note": "Baselines the QA KB was last verified against. The maintenance agent diffs each repo's track_branch HEAD against built_from_sha to find changes, then bumps these values in its PR. If built_from_sha is NOT an ancestor of track_branch HEAD (e.g. a feature-branch baseline), the agent falls back to a time-window diff and treats that repo's docs as full re-verify. A null built_from_sha means the repo was just added to tracking \u2014 the first refresh full-verifies its docs, then records a real SHA.",
-  "last_verified_utc": "2026-12-12",
+  "last_verified_utc": "2026-12-13",
   "repos": {
     "helm-charts": {
       "remote": "git@github.com:tensorleap/helm-charts.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "71624fac3d5caa9eba187f5c747437b7d884bad6"
+      "built_from_sha": "61ca906239648bddf251af5fd4825d28f116c472"
     },
     "engine": {
       "remote": "git@github.com:tensorleap/engine.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "5a4b7b9941f1eeae48ba5e1bf0ac1ca70ff1aecb"
+      "built_from_sha": "987cb80ef286248dd68892f903a7c09a3378c822"
     },
     "node-server": {
       "remote": "git@github.com:tensorleap/node-server.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "2be600a74856d5c44ca3fa3fab40705f86d6bc32"
+      "built_from_sha": "5829767e29b816ceab997282255c2cdb78276ec1"
     },
     "web-ui": {
       "remote": "git@github.com:tensorleap/web-ui.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "093ab07fb59c79a1e2a4eb14c4349bb63b4eb60a"
+      "built_from_sha": "75371a7fb6721b6f59c8ebf63241849c263a617d"
     },
     "leap-cli": {
       "remote": "git@github.com:tensorleap/leap-cli.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "a73dd25b3d57d0a8336545900df62858d755c16d"
+      "built_from_sha": "59ca5e83318e60d5a0f12481ba0276ab5b170f58"
     },
     "code-loader": {
       "remote": "git@github.com:tensorleap/code-loader.git",

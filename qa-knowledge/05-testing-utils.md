@@ -17,7 +17,7 @@ examples target namespace **`tensorleap`** and context **`k3d-tensorleap`**.
 ```bash
 # Is the cluster up? (k3d)
 leap server tools k3d cluster list                 # expect cluster "tensorleap" running
-docker ps | grep k3d-tensorleap                    # k3d nodes are docker containers
+docker ps | grep k3d-tensorleap                    # k3d nodes are docker containers (on a Podman install use `podman ps`; engine saved in manifests/params.yaml)
 
 # Installer + data dir
 leap server --info                                 # installer version, data dir

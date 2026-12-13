@@ -144,6 +144,12 @@ downed dependency marks the pod unready without restart-looping it.
   429. Driven from web-ui's `CollectionMetadataTable.tsx` via
   `samplesCsvExportApi.ts` → the shared `DownloadManagerContext` (download
   progress panel), not a direct bucket presigned URL.
+- `/stored-csv` — getStoredCsvColumns (`{columns, defaultColumns, fileSize}`),
+  exportStoredCsv (streams an engine-written `.csv`/`.csv.zip`/`.csv.tar.gz`
+  from project storage with only the requested `columns`; JWT + AI-access
+  `sampleRows` gate; shares the samples-CSV export concurrency slots, so it can
+  also get 429). Driven from web-ui `CsvColumnsDownload.tsx`/`storedCsvApi.ts`
+  (column picker, sample id by default).
 - `/analysis-export` — listTargets, exportAnalysis, getSampleAssets — a
   versioned public contract (`ANALYSIS_EXPORT_CONTRACT_VERSION`) consumed by
   the external `tensorleap-analysis` skill, not the web-ui
@@ -269,6 +275,12 @@ A Python distributed compute system. All in namespace `tensorleap`.
   over-asks for max pods) and `GENERIC_SCALE_UP_STOCK_GUARD` (`_hold_one_pod_step`:
   a ±1-pod step is held while the ready-sample queue holds <2 / >4 scale intervals
   of stock, to stop add/remove flapping each tick).
+- Evaluate-runtime perf pass (engine #2735, internal; no contract/queue-name change):
+  new default-on off-switch env flags in `utils/envflags.py` — `EVAL_DROP_BODY_AFTER_READ`,
+  `BLOB_PROMPT_DELETE`, `GENERIC_EMPTY_TURN_GENERATE_ONE`, `ORT_GPU_NO_INTRA_OP_SPIN`,
+  `PROBE_CUDNN_HEURISTIC` (set `0` to restore old behaviour when A/B-ing a regression).
+  Redis queue managers, `blob_payload_store.py`, `onnxmodel/session.py` were reworked
+  internally; the Redis key/queue names in 03 were not re-verified against this rewrite (see GAPS).
 - Publishes status (STARTED/FINISHED/FAILED) and messages to node-server over
   **RabbitMQ** (`FEEDBACK_TOPIC`); subscribes to a stop command on
   `SUBSCRIBER_TOPIC`.
@@ -364,7 +376,8 @@ elasticsearch CR, minio, rabbitmq, keycloak, ingress-nginx, datadog) and
 deps pinned exactly; bundled tarballs updated via `helm dependency build`.
 
 **`leap server` subcommands** (`cmd/server/`): `install`
-`[--local --yes --data-dir --tag --gpus --gpu-devices --port --python-packages-dir]`
+`[--local --yes --data-dir --tag --gpus --gpu-devices --port --python-packages-dir --container-runtime]`
+(`--container-runtime docker|podman` picks the k3d host engine; default = saved engine in `manifests/params.yaml`, else `$DOCKER_HOST`, else Docker if it answers, else rootful Podman at `/run/podman/podman.sock`; see `docs/PODMAN.md`),
 (`--python-packages-dir` = wheel folder, validated for existence/readability/`.whl` files, mounted read-only via `global.pythonPackages` hostPath or `existingClaim`; env `PYTHON_PACKAGES_DIR`), `upgrade`
 (always latest; minor bump → reinstall), `reinstall`, `uninstall`
 `[--purge|--cleanup|--clear-data|--custom]`,
