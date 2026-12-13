@@ -130,7 +130,7 @@ func BuildZotSyncRegistries(mfs *manifest.InstallationManifest) []helm.ZotSyncRe
 		hostPrefixes[host][prefix] = struct{}{}
 	}
 
-	// sorted: upgrade compares these with the installed ones to decide whether to reinstall
+	// sorted: install and upgrade build these for the installed manifest and the new one, and reinstall when they differ
 	var registries []helm.ZotSyncRegistry
 	for _, host := range slices.Sorted(maps.Keys(hostPrefixes)) {
 		prefixes := hostPrefixes[host]
