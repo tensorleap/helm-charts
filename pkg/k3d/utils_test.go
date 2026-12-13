@@ -1,6 +1,7 @@
 package k3d
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -116,4 +117,18 @@ func TestCreateMirrorFromManifestRewritesK3sImagesToTheMirror(t *testing.T) {
 			t.Errorf("docker.io mirror = %+v, want Zot only", m)
 		}
 	})
+}
+
+// Upgrade and install build the sync registries for the installed manifest and
+// the new one, and reinstall when they differ.
+func TestBuildZotSyncRegistriesIsStable(t *testing.T) {
+	mnf := &manifest.InstallationManifest{}
+	mnf.Images.ServerImages = []string{"quay.io/keycloak/keycloak:1", "public.ecr.aws/tensorleap/engine:1", "public.ecr.aws/tensorleap/mirror/docker.io/library/mongo:7",
+		"public.ecr.aws/tensorleap/mirror/quay.io/minio/minio:1", "registry.k8s.io/ingress-nginx/controller:1", "docker.io/library/redis:7"}
+	first := BuildZotSyncRegistries(mnf)
+	for i := 0; i < 20; i++ {
+		if got := BuildZotSyncRegistries(mnf); !reflect.DeepEqual(got, first) {
+			t.Fatalf("run %d built %v, first run built %v", i, got, first)
+		}
+	}
 }

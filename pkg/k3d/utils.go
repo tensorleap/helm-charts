@@ -2,6 +2,8 @@ package k3d
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/tensorleap/helm-charts/pkg/helm"
@@ -128,15 +130,17 @@ func BuildZotSyncRegistries(mfs *manifest.InstallationManifest) []helm.ZotSyncRe
 		hostPrefixes[host][prefix] = struct{}{}
 	}
 
+	// sorted: install and upgrade build these for the installed manifest and the new one, and reinstall when they differ
 	var registries []helm.ZotSyncRegistry
-	for host, prefixes := range hostPrefixes {
+	for _, host := range slices.Sorted(maps.Keys(hostPrefixes)) {
+		prefixes := hostPrefixes[host]
 		upstreamURL, ok := registryURLMap[host]
 		if !ok {
 			upstreamURL = fmt.Sprintf("https://%s", host)
 		}
 
 		var content []helm.ZotSyncContent
-		for prefix := range prefixes {
+		for _, prefix := range slices.Sorted(maps.Keys(prefixes)) {
 			content = append(content, helm.ZotSyncContent{Prefix: prefix})
 		}
 
