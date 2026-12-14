@@ -191,6 +191,29 @@ the two versions side by side.
   (`compareVersions.ts`) — an axis starting near the lowest value (10%
   padding via `addOffsetToDomain`) instead of at 0, so small inter-version
   differences are visible instead of flattened against a tall bar.
+- **Tests are read alongside failure modes** (`readTests`/`ReadTest`,
+  `testPopulationId` = `test:<cid>`, `compareVersions.ts`): each project test
+  (`SessionTest`) becomes its own compare population (its `datasetFilter`) on
+  its own metric (`testFilter.field`) and shows as a **TEST** card among the
+  verb groups. Verb is by the test's pass condition (`testPasses`, mirrors
+  node-server `hasTestSucceeded`; threshold passes): `improved` = failed on the
+  reference, passes on the candidate; `regressed` = the reverse; else `held`
+  (also `held` below `MIN_SHARE` of shared samples). A test made from a failure
+  mode (`testCovers`) replaces that failure mode's card. Tests that can't be
+  read show "N tests could not be read on these versions".
+- **Opening a card no longer touches the dashboard**: the open failure
+  mode/test is panel-local state (`opened`), not the dashboard's insight
+  filter (`displayInsight`/`handleGlobalFiltersChange` are no longer used
+  here), so it doesn't survive as a dashboard filter.
+- **Actions column** (right of the failure-modes section, icon-only when the
+  panel is narrow): `Color by outcome` and `Change versions` (previously icon
+  buttons in the header). Color by outcome paints only the **candidate's**
+  scatter (the reference stays gray; `valuesByVersion`, `ScatterMetadataOverlay`)
+  and adds a 4th outcome `new data` (`Outcome`; in the candidate's training set
+  but not the reference's, via `fetchAllFilteredSampleIds` on `dataset_state`).
+  If the training lists can't be fetched, a warning snackbar says no sample is
+  marked new data. Compare button on the dashboard bar shows only with 2+
+  models on the dashboard (web-ui #3656).
 
 ---
 

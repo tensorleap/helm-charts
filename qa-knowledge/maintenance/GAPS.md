@@ -14,6 +14,14 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-14 — manual refresh (Compare panel tests/actions, install next-steps)
+Reviewed: helm-charts `61ca9062..4dc47801` (KB-only changes); engine `987cb80e..a8f9ed4e` (CI snapshot workflow only, no drift); node-server unchanged; web-ui `75371a7f..84134af3` (Compare top panel: tests, Actions column, new-data outcome; Failure Mode panel label list); leap-cli `59ca5e83..5d180bcc` (`next-steps.txt`, `leap mcp config` Cursor allowlist); code-loader unchanged.
+Changed:
+- 03-data-flows.md — Compare top panel: tests read as TEST cards, panel-local open card, Actions column, `new data` outcome, reference scatter left gray.
+- 02-components.md — `install`/`reinstall` save closing lines to `next-steps.txt`.
+Open gaps:
+- `leap mcp config` Cursor allowlist (leap-cli #333) not documented; Failure Mode panel label-list change (web-ui #3657) not reviewed in detail.
+
 ## 2026-12-13 — manual refresh (Podman install, stored CSV, engine evaluate perf)
 Reviewed: helm-charts `71624fac..61ca9062` (Podman support: `--container-runtime`, `pkg/docker`/`pkg/local/podman.go`, TLS DOCKER_HOST; chart 1.6.127 image-tag bump); engine `5a4b7b99..987cb80e` (#2735 evaluate-runtime perf: new env off-switch flags, Redis queue/blob store internals, ONNX session rework); node-server `2be600a7..5829767e` (new `/stored-csv` endpoints); web-ui `093ab07f..75371a7f` (CSV column picker, lazy Monaco/point-cloud, scatter-download retry, top-panel tweaks); leap-cli `a73dd25b..59ca5e83` (`leap server prepare` sets up Podman hosts, push/pull version icons); code-loader unchanged.
 Changed:
