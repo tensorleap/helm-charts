@@ -281,6 +281,9 @@ A Python distributed compute system. All in namespace `tensorleap`.
   `PROBE_CUDNN_HEURISTIC` (set `0` to restore old behaviour when A/B-ing a regression).
   Redis queue managers, `blob_payload_store.py`, `onnxmodel/session.py` were reworked
   internally; the Redis key/queue names in 03 were not re-verified against this rewrite (see GAPS).
+  Follow-ups (engine #2748/#2749, internal): ORT GPU sessions are now settled before being
+  dropped (`gpu_copies.py` `settle_session`/`session_teardown`), and a new default-on flag
+  `NATIVE_CUDA_GRAPH` (`native_cuda_graph_enabled()`; `0` keeps the plain ORT session, no CUDA-graph switch).
 - Publishes status (STARTED/FINISHED/FAILED) and messages to node-server over
   **RabbitMQ** (`FEEDBACK_TOPIC`); subscribes to a stop command on
   `SUBSCRIBER_TOPIC`.
