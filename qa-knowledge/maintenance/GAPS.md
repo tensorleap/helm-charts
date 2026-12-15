@@ -14,6 +14,13 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-15 — manual refresh (engine GPU session teardown, airgap import check)
+Reviewed: helm-charts `4dc47801..95b385c1` (airgap pack built on Podman; `ImportImagesIntoCluster` now verifies bootstrap images in containerd even after a successful import — no doc claims affected); engine `a8f9ed4e..85ed121c` (#2748/#2749 GPU session settle-before-drop, native CUDA graph output shapes, `NATIVE_CUDA_GRAPH` flag); node-server, web-ui, leap-cli, code-loader unchanged.
+Changed:
+- 02-components.md — noted `NATIVE_CUDA_GRAPH` flag and session-teardown rework alongside the evaluate-perf flags.
+Open gaps:
+- Redis key/queue names in 03 still not re-verified against the #2735 rewrite.
+
 ## 2026-12-14 — manual refresh (Compare panel tests/actions, install next-steps)
 Reviewed: helm-charts `61ca9062..4dc47801` (KB-only changes); engine `987cb80e..a8f9ed4e` (CI snapshot workflow only, no drift); node-server unchanged; web-ui `75371a7f..84134af3` (Compare top panel: tests, Actions column, new-data outcome; Failure Mode panel label list); leap-cli `59ca5e83..5d180bcc` (`next-steps.txt`, `leap mcp config` Cursor allowlist); code-loader unchanged.
 Changed:
