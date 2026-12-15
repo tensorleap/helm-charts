@@ -52,8 +52,27 @@ jobs:
           MANIFEST_NAME: ${{ inputs.manifest_name || format('manifest-{0}', steps.get_tensorleap_chart_version.outputs.version) }}
         run: echo "manifest=${{ env.MANIFEST_NAME }}" >> $GITHUB_OUTPUT
 
+      # Built on Podman, whose save both engines' installs can load. Docker saves
+      # docker.io images by short name (rancher/mirrored-pause), which Podman
+      # loads as localhost/rancher/..., where the install can't find them. The
+      # pack Docker 29 built for 1.6.127-rc.0 failed on Docker too: it held the
+      # registry image's multi-arch index without its arm64 image, so the
+      # cluster's containerd refused it. Podman saves full names and only the
+      # image it pulled.
+      - name: Use Podman only, storage on the big disk
+        run: |
+          sudo mkdir -p /etc/containers /mnt/containers /mnt/tmp
+          printf '[storage]\ndriver = "overlay"\ngraphroot = "/mnt/containers"\nrunroot = "/run/containers/storage"\n' | sudo tee /etc/containers/storage.conf
+          scripts/use-podman-only.sh
+
       - name: Build Airgap Pack
-        run: go run . pack -o pack.tar.gz --tag ${{ steps.save_manifest_version.outputs.manifest }}
+        run: |
+          go build -o tl .
+          # Root may use rootful Podman's socket without setup. DOCKER_CONFIG keeps
+          # the public ECR login above; TMPDIR puts the images file on the big disk.
+          sudo env DOCKER_CONFIG="$HOME/.docker" TMPDIR=/mnt/tmp ./tl pack -o pack.tar.gz --tag ${{ steps.save_manifest_version.outputs.manifest }}
+          sudo chown "$(id -u):$(id -g)" pack.tar.gz
+          ls -lh pack.tar.gz
 
       - name: Upload Airgap Pack to S3
         run: |
