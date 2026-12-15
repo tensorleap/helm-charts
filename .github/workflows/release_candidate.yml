@@ -8,12 +8,22 @@ on:
         required: false
         type: string
         default: ""
+      test_airgap:
+        description: "Pack this RC and test its airgap install on Docker and on Podman"
+        required: false
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       custom_tag_prefix:
         description: "Custom tag"
         required: false
         default: ""
+      test_airgap:
+        description: "Pack this RC and test its airgap install on Docker and on Podman"
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   # Nothing is cut until these checks and the leap-cli dry run pass, as in
@@ -267,12 +277,41 @@ jobs:
       cli_artifact: ${{ needs.release-cli.result != 'success' && needs.cli-dry-run.outputs.cli_artifact || '' }}
       container_runtime: podman
 
-  # Packs this RC into an airgap file on Podman and installs it on a host with
-  # only Podman, from the RC's own commit. It runs on a larger, paid runner, so
-  # here rather than on every push (podman_e2e.yml covers the rest of Podman).
-  podman-airgap:
+  # The airgap pack of this RC, built as Release Production builds a release's
+  # and uploaded next to them (tl-<RC tag>-linux-amd64.tar.gz): the file the two
+  # airgap tests below install, and the one to hand to whoever tests this RC on
+  # an offline machine. Skipped with the tests when test_airgap is unchecked.
+  airgap-pack:
+    name: Pack the airgap file
     needs: release
-    if: ${{ !cancelled() && needs.release.result == 'success' }}
-    uses: ./.github/workflows/_podman_airgap.yml
+    if: ${{ !cancelled() && needs.release.result == 'success' && inputs.test_airgap }}
+    uses: ./.github/workflows/release_airgap_pack.yml
     with:
-      ref: ${{ needs.release.outputs.branch }}
+      manifest_name: ${{ inputs.custom_tag_prefix && format('{0}-{1}', inputs.custom_tag_prefix, needs.release.outputs.version) || needs.release.outputs.version }}
+    secrets: inherit
+
+  # Installs that pack with no internet and tests the install, on Docker and on
+  # a host with Podman and no Docker (_airgap_test.yml: both run the same lane of
+  # tensorleap/quality). With the CLI just released for this RC when there is one;
+  # otherwise the latest released leap-cli, which may be too old for the RC.
+  # They wait for release-cli, like the two installs above, so every install of
+  # the RC runs last.
+  airgap-docker:
+    needs: [release, release-cli, airgap-pack]
+    if: ${{ !cancelled() && needs.airgap-pack.result == 'success' }}
+    uses: ./.github/workflows/_airgap_test.yml
+    with:
+      airgap_pack: ${{ inputs.custom_tag_prefix && format('{0}-{1}', inputs.custom_tag_prefix, needs.release.outputs.version) || needs.release.outputs.version }}
+      cli_tag: ${{ needs.release-cli.result == 'success' && needs.release-cli.outputs.cli_tag || '' }}
+      container_runtime: docker
+    secrets: inherit
+
+  airgap-podman:
+    needs: [release, release-cli, airgap-pack]
+    if: ${{ !cancelled() && needs.airgap-pack.result == 'success' }}
+    uses: ./.github/workflows/_airgap_test.yml
+    with:
+      airgap_pack: ${{ inputs.custom_tag_prefix && format('{0}-{1}', inputs.custom_tag_prefix, needs.release.outputs.version) || needs.release.outputs.version }}
+      cli_tag: ${{ needs.release-cli.result == 'success' && needs.release-cli.outputs.cli_tag || '' }}
+      container_runtime: podman
+    secrets: inherit

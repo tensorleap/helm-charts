@@ -1,8 +1,10 @@
 name: Podman airgap install
 
 # Packs Tensorleap into an airgap file on Podman and installs it on a host with
-# Podman and no Docker. Each release candidate runs it (release_candidate.yml);
-# it can also be started by hand. A full airgap install holds the file (18 GB)
+# Podman and no Docker. Started by hand: it is the one place a pack is BUILT on
+# Podman. Each release candidate tests the airgap install of its released pack
+# on Podman and on Docker with no internet (release_candidate.yml,
+# _airgap_test.yml). A full airgap install holds the file (18 GB)
 # and its images twice, in Podman (60 GB) and in the cluster's registry (60 GB),
 # and Podman's load buffers 70 GB more: past a standard runner's 145 GB disk, so
 # it runs on a larger, paid runner, and not on every push.
