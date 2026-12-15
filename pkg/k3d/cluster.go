@@ -678,9 +678,6 @@ func ImportImagesIntoCluster(ctx context.Context, cluster *Cluster, images []str
 		return err
 	}
 	importErr := k3dCluster.ImageImportIntoClusterMulti(ctx, runtimes.SelectedRuntime, images, cluster, k3d.ImageImportOpts{})
-	if importErr == nil {
-		return nil
-	}
 	// k3d's own multi-image tools-node import can surface a spurious "content
 	// digest ... not found" error for an internal aggregate manifest artifact
 	// even when every requested image imported successfully — verified: the
@@ -689,19 +686,34 @@ func ImportImagesIntoCluster(ctx context.Context, cluster *Cluster, images []str
 	// afterward. Don't trust the aggregate error blindly: verify each
 	// requested image actually exists in containerd before failing the whole
 	// airgap bootstrap over it.
-	if !strings.Contains(importErr.Error(), "content digest") || !strings.Contains(importErr.Error(), "not found") {
-		return importErr
+	if importErr != nil {
+		if !strings.Contains(importErr.Error(), "content digest") || !strings.Contains(importErr.Error(), "not found") {
+			return importErr
+		}
+		log.Warnf("k3d image import reported an error; verifying actual image presence in containerd before failing: %v", importErr)
 	}
-	log.Warnf("k3d image import reported an error; verifying actual image presence in containerd before failing: %v", importErr)
+	// A successful import is checked too: k3d skips, with only a warning, an
+	// image the engine doesn't hold under the requested name (Podman loads a
+	// short name from a Docker-built pack as localhost/...), and the install
+	// then waits for a registry that can't start.
 	missing, verifyErr := findMissingImagesInContainerd(ctx, cluster.Name, images)
 	if verifyErr != nil {
-		// Verification itself failed; don't mask the original problem.
-		return importErr
+		if importErr != nil {
+			// Verification itself failed; don't mask the original problem.
+			return importErr
+		}
+		log.Warnf("Could not check the imported images: %v", verifyErr)
+		return nil
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("%w (confirmed missing after verification: %v)", importErr, missing)
+		if importErr != nil {
+			return fmt.Errorf("%w (confirmed missing after verification: %v)", importErr, missing)
+		}
+		return fmt.Errorf("%d image(s) the cluster needs before its registry starts are missing: %v. The container engine doesn't hold them under these names; check that the airgap pack was loaded and has them", len(missing), missing)
 	}
-	log.Infof("All %d bootstrap image(s) confirmed present in containerd despite import warning; continuing", len(images))
+	if importErr != nil {
+		log.Infof("All %d bootstrap image(s) confirmed present in containerd despite import warning; continuing", len(images))
+	}
 	return nil
 }
 
