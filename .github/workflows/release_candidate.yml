@@ -288,6 +288,7 @@ jobs:
     uses: ./.github/workflows/release_airgap_pack.yml
     with:
       manifest_name: ${{ inputs.custom_tag_prefix && format('{0}-{1}', inputs.custom_tag_prefix, needs.release.outputs.version) || needs.release.outputs.version }}
+      ref: ${{ needs.release.outputs.branch }}
     secrets: inherit
 
   # Installs that pack with no internet and tests the install, on Docker and on

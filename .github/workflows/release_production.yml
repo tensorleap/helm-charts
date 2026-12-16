@@ -420,6 +420,40 @@ jobs:
       tag: manifest-${{ needs.release-production.outputs.version }}
       cli_tag: ${{ needs.release-cli.outputs.cli_tag }}
 
+  # The same install on a host with Podman and no Docker.
+  install-server-podman:
+    needs: [release-production, release-airgap, release-cli]
+    if: ${{ !cancelled() && needs.release-production.result == 'success' && needs.release-airgap.result == 'success' }}
+    uses: ./.github/workflows/_install_server.yml
+    with:
+      tag: manifest-${{ needs.release-production.outputs.version }}
+      cli_tag: ${{ needs.release-cli.outputs.cli_tag }}
+      container_runtime: podman
+
+  # Installs the airgap pack just released with no internet and tests the
+  # install, on Docker and on a host with Podman and no Docker (_airgap_test.yml:
+  # both run the Automation-Airgap lane of tensorleap/quality). With the CLI
+  # released here when there is one; otherwise the latest released leap-cli.
+  airgap-docker:
+    needs: [release-production, release-airgap, release-cli]
+    if: ${{ !cancelled() && needs.release-production.result == 'success' && needs.release-airgap.result == 'success' }}
+    uses: ./.github/workflows/_airgap_test.yml
+    with:
+      airgap_pack: manifest-${{ needs.release-production.outputs.version }}
+      cli_tag: ${{ needs.release-cli.outputs.cli_tag }}
+      container_runtime: docker
+    secrets: inherit
+
+  airgap-podman:
+    needs: [release-production, release-airgap, release-cli]
+    if: ${{ !cancelled() && needs.release-production.result == 'success' && needs.release-airgap.result == 'success' }}
+    uses: ./.github/workflows/_airgap_test.yml
+    with:
+      airgap_pack: manifest-${{ needs.release-production.outputs.version }}
+      cli_tag: ${{ needs.release-cli.outputs.cli_tag }}
+      container_runtime: podman
+    secrets: inherit
+
   notify-slack-cli:
     name: Notify Slack - leap-cli
     needs: [preflight, release-production, release-cli]

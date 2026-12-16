@@ -6,6 +6,11 @@ on:
         description: "Name of the manifest (use current branch name if not provided)"
         required: false
         type: string
+      ref:
+        description: "The helm-charts ref whose installer builds the pack (empty = the calling commit)"
+        required: false
+        default: ""
+        type: string
   workflow_dispatch:
     inputs:
       manifest_name:
@@ -16,7 +21,11 @@ jobs:
   build:
     runs-on: ubuntu-32-cores
     steps:
+      # Release Candidate and Patch run on master and cut the RC on its version
+      # branch: they pass that branch, so the RC's own installer packs it.
       - uses: actions/checkout@v3
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
