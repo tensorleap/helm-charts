@@ -1,0 +1,131 @@
+name: Airgap install test
+
+# Installs an airgap pack with no internet and tests the install, on Docker or on
+# Podman. The test itself is the Automation-Airgap lane of tensorleap/quality:
+# this job starts it and waits for its result, so the release candidate and
+# quality's own weekly run check an airgap install the same way. The lane cuts
+# the cluster off from the internet before the install, requires every node,
+# workload and pod to be healthy, then pushes and evaluates a model with a local
+# pip mirror. It reports to quality's Slack channel as any of its runs does.
+#
+# The pack must already be in the release bucket (release_airgap_pack.yml).
+on:
+  workflow_call:
+    inputs:
+      airgap_pack:
+        description: "The pack to install, as release_airgap_pack.yml named it: a release candidate (1.6.127-rc.0) or a release (manifest-1.6.114)"
+        required: true
+        type: string
+      cli_tag:
+        description: "leap-cli release tag to install with, e.g. v0.0.170-rc.8 (empty = the latest released leap-cli)"
+        required: false
+        default: ""
+        type: string
+      container_runtime:
+        description: "Container engine to install on: docker or podman"
+        required: false
+        default: "docker"
+        type: string
+      quality_ref:
+        description: "The tensorleap/quality branch whose lane runs (for trying a change to the lane before it is merged)"
+        required: false
+        default: "master"
+        type: string
+      quality_workflow:
+        description: "The tensorleap/quality workflow file to start (for trying a change to the lane before it is merged)"
+        required: false
+        default: "automation-airgap.yml"
+        type: string
+  workflow_dispatch:
+    inputs:
+      airgap_pack:
+        description: "The pack to install, as release_airgap_pack.yml named it: a release candidate (1.6.127-rc.0) or a release (manifest-1.6.114)"
+        required: true
+      cli_tag:
+        description: "leap-cli release tag to install with, e.g. v0.0.170-rc.8 (empty = the latest released leap-cli)"
+        required: false
+        default: ""
+      container_runtime:
+        description: "Container engine to install on"
+        required: false
+        default: "docker"
+        type: choice
+        options: [docker, podman]
+      quality_ref:
+        description: "The tensorleap/quality branch whose lane runs"
+        required: false
+        default: "master"
+      quality_workflow:
+        description: "The tensorleap/quality workflow file to start"
+        required: false
+        default: "automation-airgap.yml"
+
+jobs:
+  airgap-test:
+    name: Airgap install (${{ inputs.container_runtime }})
+    runs-on: ubuntu-latest
+    # The lane's own limit is 240 minutes; this job only waits for it.
+    timeout-minutes: 270
+    env:
+      # The default token cannot start a workflow in another repository.
+      GH_TOKEN: ${{ secrets.TENSORLEAP_OPS_GITHUB_TOKEN }}
+      GH_REPO: tensorleap/quality
+      AIRGAP_PACK: ${{ inputs.airgap_pack }}
+      CLI_TAG: ${{ inputs.cli_tag }}
+      CONTAINER_RUNTIME: ${{ inputs.container_runtime }}
+      QUALITY_REF: ${{ inputs.quality_ref }}
+      QUALITY_WORKFLOW: ${{ inputs.quality_workflow }}
+    steps:
+      - name: Start the airgap lane in tensorleap/quality
+        id: start
+        run: |
+          set -euo pipefail
+          # The lane puts this id in its run title; that is how its run is found.
+          request_id="helm-charts-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${CONTAINER_RUNTIME}"
+          gh workflow run "$QUALITY_WORKFLOW" --ref "$QUALITY_REF" \
+            -f airgap_pack="$AIRGAP_PACK" \
+            -f cli_version="$CLI_TAG" \
+            -f container_runtime="$CONTAINER_RUNTIME" \
+            -f request_id="$request_id"
+          run_id=""
+          for _ in $(seq 1 30); do
+            run_id="$(gh run list --workflow "$QUALITY_WORKFLOW" --event workflow_dispatch --limit 30 \
+              --json databaseId,displayTitle \
+              --jq "map(select(.displayTitle | contains(\"[${request_id}]\"))) | .[0].databaseId // empty")"
+            [ -n "$run_id" ] && break
+            sleep 10
+          done
+          if [ -z "$run_id" ]; then
+            echo "::error::No ${QUALITY_WORKFLOW} run with [${request_id}] in its title appeared in tensorleap/quality within 5 minutes"
+            exit 1
+          fi
+          url="https://github.com/tensorleap/quality/actions/runs/${run_id}"
+          echo "run_id=${run_id}" >> "$GITHUB_OUTPUT"
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Airgap lane (${CONTAINER_RUNTIME})::${url}"
+          echo "Airgap install of \`${AIRGAP_PACK}\` on ${CONTAINER_RUNTIME}: ${url}" >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - name: Wait for the lane
+        env:
+          RUN_ID: ${{ steps.start.outputs.run_id }}
+          RUN_URL: ${{ steps.start.outputs.url }}
+        run: |
+          set -uo pipefail
+          # `gh run watch` gives up on a network error; the run's own state decides.
+          while :; do
+            state="$(gh run view "$RUN_ID" --json status,conclusion --jq '.status + " " + (.conclusion // "")' 2>/dev/null || echo "unknown ")"
+            case "$state" in completed*) break ;; esac
+            sleep 60
+          done
+          conclusion="${state#completed }"
+          echo "The airgap lane finished: ${conclusion} (${RUN_URL})"
+          echo "Result: **${conclusion}**" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$conclusion" != success ]; then
+            echo "::error title=Airgap install failed (${CONTAINER_RUNTIME})::${RUN_URL}"
+            # The failed steps' output, so the reason is readable from this run.
+            gh run view "$RUN_ID" --log-failed 2>/dev/null | tail -n 150 || true
+            exit 1
+          fi
+          echo "✅ airgap install on ${CONTAINER_RUNTIME}"
+        shell: bash

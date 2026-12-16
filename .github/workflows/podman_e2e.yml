@@ -5,7 +5,7 @@ name: Podman E2E
 # DNS, restart at boot, docker-volume caching, uninstall), and a host with both
 # engines, where Docker must stay the engine. The airgap install on Podman needs
 # a larger, paid runner, so it runs in each release candidate
-# (_podman_airgap.yml).
+# (_airgap_test.yml); _podman_airgap.yml, started by hand, also packs on Podman.
 on:
   workflow_dispatch:
   push:

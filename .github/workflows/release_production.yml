@@ -374,8 +374,11 @@ jobs:
 
   # The explicit conditions below matter: a job whose dependency chain holds a
   # skipped job (cli-dry-run, release-cli) is otherwise skipped too.
+  # One pack for both engines: release_airgap_pack.yml builds it on Podman, and a
+  # pack saved by Podman installs on a Docker host and on a Podman host. The same
+  # workflow packs each candidate in Release Candidate and Patch.
   release-airgap:
-    name: Release Airgap Pack
+    name: Release Airgap Pack (built on Podman, for Docker and Podman)
     needs: release-production
     if: ${{ !cancelled() && needs.release-production.result == 'success' }}
     uses: ./.github/workflows/release_airgap_pack.yml
@@ -398,13 +401,13 @@ jobs:
             {
               "channel": "C0A2J51FBPD",
               "thread_ts": "${{ needs.release-production.outputs.slack_message_ts }}",
-              "text": "📦 *Airgap pack ready* – v${{ needs.release-production.outputs.version }}",
+              "text": "📦 *Airgap pack ready, for Docker and Podman* – v${{ needs.release-production.outputs.version }}",
               "blocks": [
                 {
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "📦 *Airgap pack ready*\n• *Download:* <https://tensorleap-assets.s3.amazonaws.com/airgap-versions/tl-manifest-${{ needs.release-production.outputs.version }}-linux-amd64.tar.gz|tl-manifest-${{ needs.release-production.outputs.version }}-linux-amd64.tar.gz>\n• *All versions:* <https://helm.tensorleap.ai/latest_airgap_versions.html|Latest airgap versions>\n• *AWS CLI:* `aws s3 cp s3://tensorleap-assets/airgap-versions/tl-manifest-${{ needs.release-production.outputs.version }}-linux-amd64.tar.gz . --region us-east-1`"
+                    "text": "📦 *Airgap pack ready, for Docker and Podman*\n• *Engines:* one pack, built on Podman; it installs on Docker hosts and on Podman hosts\n• *Download:* <https://tensorleap-assets.s3.amazonaws.com/airgap-versions/tl-manifest-${{ needs.release-production.outputs.version }}-linux-amd64.tar.gz|tl-manifest-${{ needs.release-production.outputs.version }}-linux-amd64.tar.gz>\n• *All versions:* <https://helm.tensorleap.ai/latest_airgap_versions.html|Latest airgap versions>\n• *AWS CLI:* `aws s3 cp s3://tensorleap-assets/airgap-versions/tl-manifest-${{ needs.release-production.outputs.version }}-linux-amd64.tar.gz . --region us-east-1`"
                   }
                 }
               ]
@@ -419,6 +422,17 @@ jobs:
     with:
       tag: manifest-${{ needs.release-production.outputs.version }}
       cli_tag: ${{ needs.release-cli.outputs.cli_tag }}
+
+  # The same install on a host with Podman and no Docker. Like the Docker one it
+  # runs after the release is published: it reports, it does not gate.
+  install-server-podman:
+    needs: [release-production, release-airgap, release-cli]
+    if: ${{ !cancelled() && needs.release-production.result == 'success' && needs.release-airgap.result == 'success' }}
+    uses: ./.github/workflows/_install_server.yml
+    with:
+      tag: manifest-${{ needs.release-production.outputs.version }}
+      cli_tag: ${{ needs.release-cli.outputs.cli_tag }}
+      container_runtime: podman
 
   notify-slack-cli:
     name: Notify Slack - leap-cli
