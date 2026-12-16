@@ -14,6 +14,14 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-16 — manual refresh (compare panel: numbers-first, paired partitions)
+Reviewed: helm-charts `95b385c1..f13d0678` (CI workflows only — no doc claims affected); node-server `5829767e..93ee2faf` (paired compare stats: field-aware partitions, shared concurrency limiter, cancel on client disconnect); web-ui `84134af3..afb59375` (compare panel: split stats/paired requests, one-line overall table, passing tests folded); leap-cli `5d180bcc..0a2c57c9` (`leap mcp config` codex/vscode tweaks — not covered by KB); engine, code-loader unchanged.
+Changed:
+- 03-data-flows.md — Compare top panel: added two-request/pending-state behavior, paired partitioning/limiter/cancel, overall table layout, folded passing tests.
+Open gaps: none
+
+---
+
 ## 2026-12-15 — manual refresh (engine GPU session teardown, airgap import check)
 Reviewed: helm-charts `4dc47801..95b385c1` (airgap pack built on Podman; `ImportImagesIntoCluster` now verifies bootstrap images in containerd even after a successful import — no doc claims affected); engine `a8f9ed4e..85ed121c` (#2748/#2749 GPU session settle-before-drop, native CUDA graph output shapes, `NATIVE_CUDA_GRAPH` flag); node-server, web-ui, leap-cli, code-loader unchanged.
 Changed:

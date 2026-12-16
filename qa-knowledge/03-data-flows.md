@@ -201,6 +201,28 @@ the two versions side by side.
   (also `held` below `MIN_SHARE` of shared samples). A test made from a failure
   mode (`testCovers`) replaces that failure mode's card. Tests that can't be
   read show "N tests could not be read on these versions".
+- **Two requests, numbers first** (`useCompareStats`,
+  `web-ui/src/core/data-fetching/compare-stats.ts`): `getCompareStats`
+  (each version's own numbers) and `getPairedCompareStats` (per-sample
+  differences, much slower) are fetched separately, each aborting its
+  in-flight predecessor. The Overall table shows as soon as stats arrive;
+  until `paired` lands the verdict chip reads **Reading…** (`PendingChip`),
+  failure modes/tests show as `UnreadCard`s with a `PendingNote`, and a
+  paired failure shows **Not read** + "Try again" (`pairedError`, `retry`)
+  without blanking the numbers. Node-server side: `getPairedCompareStats`
+  (`modelmetrics/compare.ts`) splits samples into partitions
+  (`partitionCount(sizes, numFields)` — fewer samples per query beyond 5
+  fields, floor `MIN_SAMPLES_PER_QUERY` 5000), runs 2 per comparison
+  (`PAIRED_CONCURRENCY`) under a shared 4-slot limiter (`createSlots`), and
+  skips unstarted partitions (`UserError` 499 "cancelled") once the client
+  socket is destroyed.
+- **Overall section is a one-line-per-metric table**: METRIC / REF / CAND /
+  CHANGE columns (REF/CAND hide when the section is narrow), `ChangeCell`
+  shows `▲/▼ delta ±margin` (rates in `pts`) or "within noise"/"too few"; a
+  single `SourceBadge` (`N CUSTOM` / `BUILT-IN`) replaces per-row badges.
+- **Passing tests are folded**: tests that pass on both versions
+  (`stillPasses`) are hidden under Held behind an "N tests still pass · show"
+  toggle; a test failing on both (`stillFails`) is held but drawn red.
 - **Opening a card no longer touches the dashboard**: the open failure
   mode/test is panel-local state (`opened`), not the dashboard's insight
   filter (`displayInsight`/`handleGlobalFiltersChange` are no longer used
