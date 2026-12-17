@@ -1,4 +1,4 @@
-image_tag: master-5829767e
+image_tag: master-93ee2faf
 image: public.ecr.aws/tensorleap/node-server
 disableDatadogMetrics: false
 enableKeycloak: true
