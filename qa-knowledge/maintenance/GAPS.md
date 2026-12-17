@@ -14,6 +14,14 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-17 — manual refresh (no product drift)
+Reviewed: helm-charts `f13d0678..ef98163a` (chart/subchart version bumps and image-tag updates only); engine, node-server, web-ui, leap-cli, code-loader unchanged since last baseline.
+Changed:
+- 01-architecture.md — refreshed the "current snapshot" tensorleap chart version (1.6.121 → 1.6.128).
+Open gaps: none (Redis key/queue names re-verification from 2026-12-15 still open)
+
+---
+
 ## 2026-12-16 — manual refresh (compare panel: numbers-first, paired partitions)
 Reviewed: helm-charts `95b385c1..f13d0678` (CI workflows only — no doc claims affected); node-server `5829767e..93ee2faf` (paired compare stats: field-aware partitions, shared concurrency limiter, cancel on client disconnect); web-ui `84134af3..afb59375` (compare panel: split stats/paired requests, one-line overall table, passing tests folded); leap-cli `5d180bcc..0a2c57c9` (`leap mcp config` codex/vscode tweaks — not covered by KB); engine, code-loader unchanged.
 Changed:
