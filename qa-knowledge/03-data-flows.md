@@ -216,6 +216,13 @@ the two versions side by side.
   (`PAIRED_CONCURRENCY`) under a shared 4-slot limiter (`createSlots`), and
   skips unstarted partitions (`UserError` 499 "cancelled") once the client
   socket is destroyed.
+- **Compare view dialog:** the dashboard URL `?compare=<reference>..<candidate>`
+  (`COMPARE_VIEW_KEY`, `web-ui/src/url/url-builder.ts`) opens `CompareViewDialog`
+  (`src/compare-view/`) over the dashboard; the panel's **Summary** action opens
+  the same pair, and **Download HTML** saves the comparison as one file. Cards not
+  Held show four ranked samples (fetched via node-server
+  `POST /insights/getInsightSamples`, gated by `assertAiClientAccess` `sampleRows`).
+  Panel data logic lives in `useCompareData` / `compareVersions.ts`.
 - **Overall section is a one-line-per-metric table**: METRIC / REF / CAND /
   CHANGE columns (REF/CAND hide when the section is narrow), `ChangeCell`
   shows `▲/▼ delta ±margin` (rates in `pts`) or "within noise"/"too few"; a

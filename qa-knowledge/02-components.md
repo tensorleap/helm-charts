@@ -163,9 +163,10 @@ downed dependency marks the pod unready without restart-looping it.
   analysis to disk) and `tl_publish_report` (uploads a finished report;
   posts `report.json` as structured `content` to node-server's
   `analysis-reports/publish` — the older `html`/`markdown`/`json` fields are
-  deprecated/refused; `SKILLS_LEVEL` is now 3 (`src/metadata/logic.ts`) — bumped
+  deprecated/refused; `SKILLS_LEVEL` is now 5 (`src/metadata/logic.ts`) — bumped
   for MCP tools added since: `tl_run_insights` on a slice, Label Next, insight
-  settings, tests, synthetic data)
+  settings, tests, synthetic data, and level 5 `tl_compare_link`, which returns a
+  web-UI link (`?compare=<reference>..<candidate>`) opening two versions side by side)
   (`leap-cli/pkg/mcp/server.go`, `tools_export.go`, `tools_publish.go`);
   node-server itself owns the tool implementations
   (`src/mcp/tools/{annotations,code,insights,insightSettings,jobs,labeling,

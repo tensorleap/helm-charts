@@ -14,6 +14,17 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-20 — manual refresh (compare view dialog, Domain Gap sizing)
+Reviewed: helm-charts `ef98163a..09d93b62` (engine job TTL 5 min — docs 04/07 already updated; chart 1.6.130); engine `85ed121c..3a2cbacb` (UMAP GPU fit on CuPy/cuML removed, metadata delta snapshot kept in the version's evaluation folder — not covered by KB claims); node-server `93ee2faf..5efff024` (`tl_compare_link`, `getInsightSamples`, SKILLS_LEVEL 5, Domain Gap pod sizing); web-ui `afb59375..1f4fbd73` (compare view dialog via `?compare=`, Summary action, Download HTML); leap-cli, code-loader unchanged.
+Changed:
+- 01-architecture.md — chart snapshot 1.6.128 → 1.6.130.
+- 02-components.md — SKILLS_LEVEL 3 → 5, `tl_compare_link`.
+- 03-data-flows.md — compare view dialog/URL/Summary/Download HTML/ranked samples.
+- 04-job-types-and-lifecycle.md — Domain Gap main pod sized from evaluate settings.
+Open gaps: Redis key/queue names in 03 still not re-verified against the #2735 rewrite.
+
+---
+
 ## 2026-12-17 — manual refresh (no product drift)
 Reviewed: helm-charts `f13d0678..ef98163a` (chart/subchart version bumps and image-tag updates only); engine, node-server, web-ui, leap-cli, code-loader unchanged since last baseline.
 Changed:

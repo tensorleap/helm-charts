@@ -180,6 +180,11 @@ This path is gated by `isEvaluateJob` in the same file, which now covers both
 `Evaluate` **and** `Update Evaluate` subTypes — so Update Evaluate jobs get the
 same bucket-settings/multi-GPU treatment, not just plain Evaluate.
 
+**Domain Gap pod sizing:** `getMainEnginePodSettings` routes `ANALYZE` /
+`Domain Gap` (`isDomainGapJob`) through `getMainPodEvaluateSettings` with batch 1,
+so its main pod is sized from the version's auto evaluate settings instead of the
+flat 4 GB engine default (which OOMed on models whose evaluate needed more).
+
 **GPU absence:** node-server strips the `nvidia.com/gpu` limit and injects
 `NVIDIA_VISIBLE_DEVICES=void` + `CUDA_VISIBLE_DEVICES=''` when the machine type has
 no GPU — verify these envs on the engine pod when debugging unexpected
