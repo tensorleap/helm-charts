@@ -137,7 +137,7 @@ are also archived to the bucket on `FINISHED`/`FAILED`.
 Deployments per job: `kubectl get deploy -n tensorleap -l jobId=<jobId>` →
 `generic-process-<jobId>` and `streaming-handler-<jobId>`.
 
-Engine Jobs carry `ttlSecondsAfterFinished=36000`, `backoffLimit=0`
+Engine Jobs carry `ttlSecondsAfterFinished=300`, `backoffLimit=0`
 (no retries); node jobs `activeDeadlineSeconds=28800`. The
 `image-dependencies-builder` (pippin) init container builds custom dep images and
 pushes to `tensorleap-registry:5000`.
