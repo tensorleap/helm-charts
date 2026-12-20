@@ -12,7 +12,7 @@ data:
         ad.datadoghq.com/image-dependencies-builder.logs: '[{"source": "python", "service": "engine"}]'
         ad.datadoghq.com/engine.logs: '[{"source": "python", "service": "engine"}]'
     spec:
-      ttlSecondsAfterFinished: 36000 # 10 hours
+      ttlSecondsAfterFinished: 300 # 5 minutes
       backoffLimit: 0
       template:
         metadata:
