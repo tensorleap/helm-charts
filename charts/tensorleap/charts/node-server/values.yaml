@@ -1,4 +1,4 @@
-image_tag: 1.6.129-93ee2faf
+image_tag: 1.6.129-9a6c0fb9
 image: public.ecr.aws/tensorleap/node-server
 disableDatadogMetrics: false
 enableKeycloak: true
