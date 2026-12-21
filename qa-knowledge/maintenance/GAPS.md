@@ -14,6 +14,14 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-20 — manual refresh (paired compare queries)
+Reviewed: helm-charts `09d93b62..fbec1a07` (KB-only changes); engine `3a2cbacb..04dc743d` (#2760 marks the Build Model job step when the ONNX model is loaded — no KB claim covers it); node-server `5efff024..54a5beeb` (#1976 paired compare stats); web-ui, leap-cli, code-loader unchanged.
+Changed:
+- 03-data-flows.md — paired compare queries: no retries, per-sample buckets filtered from the ES response.
+Open gaps: Redis key/queue names in 03 still not re-verified against the #2735 rewrite.
+
+---
+
 ## 2026-12-20 — manual refresh (compare view dialog, Domain Gap sizing)
 Reviewed: helm-charts `ef98163a..09d93b62` (engine job TTL 5 min — docs 04/07 already updated; chart 1.6.130); engine `85ed121c..3a2cbacb` (UMAP GPU fit on CuPy/cuML removed, metadata delta snapshot kept in the version's evaluation folder — not covered by KB claims); node-server `93ee2faf..5efff024` (`tl_compare_link`, `getInsightSamples`, SKILLS_LEVEL 5, Domain Gap pod sizing); web-ui `afb59375..1f4fbd73` (compare view dialog via `?compare=`, Summary action, Download HTML); leap-cli, code-loader unchanged.
 Changed:

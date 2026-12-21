@@ -6,19 +6,19 @@
       "remote": "git@github.com:tensorleap/helm-charts.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "09d93b62d13ffaa27f093ae5efc6894820251a1b"
+      "built_from_sha": "fbec1a07adf981128cb2422a52b089fcecedfade"
     },
     "engine": {
       "remote": "git@github.com:tensorleap/engine.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "3a2cbacb4da5b9b07cc217421e86e072a68fc8fd"
+      "built_from_sha": "04dc743db956c81553ed40ad06ae36dd073cb86a"
     },
     "node-server": {
       "remote": "git@github.com:tensorleap/node-server.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "5efff02499c5c24fb03e190ca0e4861fb09663ee"
+      "built_from_sha": "54a5beeb8dbfd32baac7e71aae54bad7a0fb1fa9"
     },
     "web-ui": {
       "remote": "git@github.com:tensorleap/web-ui.git",
