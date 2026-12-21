@@ -215,7 +215,10 @@ the two versions side by side.
   fields, floor `MIN_SAMPLES_PER_QUERY` 5000), runs 2 per comparison
   (`PAIRED_CONCURRENCY`) under a shared 4-slot limiter (`createSlots`), and
   skips unstarted partitions (`UserError` 499 "cancelled") once the client
-  socket is destroyed.
+  socket is destroyed. Its queries are sent with `maxRetries: 0` (no resend on
+  a connection error or 502/503/504), and the partition queries drop the
+  per-sample buckets from the ES response (`PAIRED_FILTER_PATH`,
+  `comparePairedQuery.ts`).
 - **Compare view dialog:** the dashboard URL `?compare=<reference>..<candidate>`
   (`COMPARE_VIEW_KEY`, `web-ui/src/url/url-builder.ts`) opens `CompareViewDialog`
   (`src/compare-view/`) over the dashboard; the panel's **Summary** action opens
