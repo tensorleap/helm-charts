@@ -7,7 +7,7 @@ import (
 
 // When upgrading major number(the middle digit) it will require reinstall
 
-const Version = "v0.10.27"
+const Version = "v0.10.28"
 
 func IsMinorVersionSmaller(currentVersion, comperedVersion string) bool {
 
