@@ -94,6 +94,11 @@ labeled `jobType=SLIM_LS`, no companions" (and `hasWorker=false`).
 ### Domain Gap  *(new ANALYZE subtype)*
 - **Trigger:** DS Curation → **DOMAIN GAP** tab → `POST /datasetcuration/generateDomainGap` `{projectId, versionId, groupAFilters, groupBFilters}`. UI validation blocks: "No model selected", and each domain needs ≥1 filter ("Domain #1/#2 needs at least one filter"). `subType='Domain Gap'`, engine `analyze_type=domain_gap`, `preferCpu=false`.
 - **What it does** (`DomainGapJobRunner`): stats → A∪B population exploration → adapter → heatmaps, all **persisted to the blob dir** `vis/<vis_artifact_id>/domain_gap/<digest>/` (`stats.json`, `cluster.json`, `heatmaps.json` + heatmaps) — **no push message**; node-server reads the blobs on the standard FINISHED job-status update. `population_exploration_n_samples` is pinned to 2000 to match the PE dashlet default, so the inline scatter lands under the digest the dashlet later mints. During the stats stage it also best-effort stamps a `domainGap.<dg_id>` A/B affiliation field directly onto the version's ES metric index (`stamp_domain_gap_affiliation`, `domain_gap_job.py`) — an additional, non-fatal side write alongside the blob outputs.
+- **Fails before any pod** (`findDomainGapRejection`,
+  `node-server/src/dataset-curation/domainGapPrecheck.ts`): identical A and B
+  filters, or a group that ES counts as empty or under 30 samples. The job is
+  inserted and marked FAILED with a notification naming the reason; no engine pod
+  is spawned. If the pre-check itself can't count, the engine decides.
 - **Outputs:** mongo `domaingap` entity (jobId ref); the tab row exposes stats/filter download URLs only when the files exist (`hasStatsFile`/`hasFilterFile`).
 - **Success:** job FINISHED + `stats.json` in the bucket + a new row in the DOMAIN GAP tab's DataGridPro.
 
@@ -231,10 +236,18 @@ the label "UNLABELED" moved to the brand-new tab (value `UNLABELED_ANALYSIS`, co
   mismatch is logged as a warning and falls back to a fresh run. This resolves a
   previously-open gap: the checkpoint/journal writer existed with no call site before.
 
+> **Run warnings and user errors (BF-1475):** Label Next warns when fewer
+> unlabeled samples exist than requested (and suggests all of them); Pruning warns
+> about metadata names that don't exist in the version, and fails with a readable
+> reason when its filters leave fewer than 3 training samples.
+
 ### Splitting (resplitting)
 The 7th of 9 `SLIM_LS` request types: `slim_request_type=resplitting`, worker
 `WorkerSlimLSOps.resplitting`. It re-splits the dataset across train/val/test:
 groups samples by `keep_together_metadata`, stratifies across `split_across_metadata`
+(whole groups placed so each value follows the target ratios overall and per
+cluster, `_assign_splits_stratified`; a UI warning when a value's share in a split
+is more than 10 points off its overall share)
 (request `SlimResplittingRequest`, subsets mapped to the engine's numeric
 `DataStateEnum` training=0/validation=1/test=2).
 - **Trigger:** DS Curation → **SPLITTING** tab → `POST /datasetcuration/generateDatasetSplitting`

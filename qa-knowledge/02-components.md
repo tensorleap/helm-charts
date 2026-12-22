@@ -127,6 +127,8 @@ downed dependency marks the pod unready without restart-looping it.
   deleteDashboard, getDashletFields, calcPopulationExplorationDigest
 - `/visualizations` — populationExploration, sampleAnalysis, fetchSimilar,
   createSamplesVisualizations, getScatterSampleVisualizations, getVisualization
+- `/comparisons` — getVersionComparison (a version's stored progress against the
+  previous one; see [03-data-flows.md](03-data-flows.md))
 - `/insights`, `/insightsSettings`, `/datasetcuration`, `/sample-collection`,
   `/sessions-tests`, `/issues`, `/notifications`, `/teams`, `/users`, `/settings`,
   `/secret-manager`, `/metadata`, `/projectstate`, `/monitor/healthCheck` (GET)
@@ -163,14 +165,16 @@ downed dependency marks the pod unready without restart-looping it.
   analysis to disk) and `tl_publish_report` (uploads a finished report;
   posts `report.json` as structured `content` to node-server's
   `analysis-reports/publish` — the older `html`/`markdown`/`json` fields are
-  deprecated/refused; `SKILLS_LEVEL` is now 5 (`src/metadata/logic.ts`) — bumped
+  deprecated/refused; `SKILLS_LEVEL` is now 6 (`src/metadata/logic.ts`) — bumped
   for MCP tools added since: `tl_run_insights` on a slice, Label Next, insight
-  settings, tests, synthetic data, and level 5 `tl_compare_link`, which returns a
-  web-UI link (`?compare=<reference>..<candidate>`) opening two versions side by side)
+  settings, tests, synthetic data, and level 6 `tl_compare_versions`, which
+  replaces `tl_compare_link`: it computes, stores and returns a version's
+  progress against the previous one, also writes `note`/`fixes`/`group`, and
+  for any other pair returns only a `?compare=<reference>..<candidate>` link)
   (`leap-cli/pkg/mcp/server.go`, `tools_export.go`, `tools_publish.go`);
   node-server itself owns the tool implementations
   (`src/mcp/tools/{annotations,code,insights,insightSettings,jobs,labeling,
-  query,samples,synthetic,targets,tests}.ts`). Still agent-tooling by
+  comparisons,query,samples,synthetic,targets,tests}.ts`). Still agent-tooling by
   intent, not a product feature — but unlike `/analysis-export`, it is now a
   directly-callable authenticated HTTP surface, not merely a CLI-internal
   bridge. **No longer read-only (BF-1419):** some tools change team data,
@@ -200,7 +204,7 @@ downed dependency marks the pod unready without restart-looping it.
 `syntheticdata`, `datasetbalancing`, `datasetsplitting`, `domaingap`,
 `unlabeledanalysis`, `manualinsights`, `issues`,
 `tests`, `externalepochdata`, `projectstate`, `system_settings`,
-`system_metadata`, `db_metadata`.
+`system_metadata`, `db_metadata`, `analysisreports`, `versioncomparisons`.
 
 **Key relations.** team → project → version (chain via
 `versions.experimentId`/`parentVersionId`); `version.codeSnapshotId → codesnapshots`;
