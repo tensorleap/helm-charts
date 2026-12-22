@@ -219,13 +219,13 @@ the two versions side by side.
   a connection error or 502/503/504), and the partition queries drop the
   per-sample buckets from the ES response (`PAIRED_FILTER_PATH`,
   `comparePairedQuery.ts`).
-- **Compare view dialog:** the dashboard URL `?compare=<reference>..<candidate>`
-  (`COMPARE_VIEW_KEY`, `web-ui/src/url/url-builder.ts`) opens `CompareViewDialog`
-  (`src/compare-view/`) over the dashboard; the panel's **Summary** action opens
-  the same pair, and **Download HTML** saves the comparison as one file. Cards not
-  Held show four ranked samples (fetched via node-server
-  `POST /insights/getInsightSamples`, gated by `assertAiClientAccess` `sampleRows`).
-  Panel data logic lives in `useCompareData` / `compareVersions.ts`.
+- **`?compare=<reference>..<candidate>` links** (`COMPARE_VIEW_KEY`,
+  `web-ui/src/url/url-builder.ts`): `CompareFromLink`
+  (`src/dashboard/top-panel/`) drops the parameter and opens this compare panel
+  for the pair; a deleted version gives a "no longer exists" warning. The compare
+  view dialog, its **Summary** action, **Download HTML** and
+  `POST /insights/getInsightSamples` no longer exist. Panel data logic lives in
+  `useCompareData` / `compareVersions.ts`.
 - **Overall section is a one-line-per-metric table**: METRIC / REF / CAND /
   CHANGE columns (REF/CAND hide when the section is narrow), `ChangeCell`
   shows `▲/▼ delta ±margin` (rates in `pts`) or "within noise"/"too few"; a
@@ -239,13 +239,35 @@ the two versions side by side.
   here), so it doesn't survive as a dashboard filter.
 - **Actions column** (right of the failure-modes section, icon-only when the
   panel is narrow): `Color by outcome` and `Change versions` (previously icon
-  buttons in the header). Color by outcome paints only the **candidate's**
-  scatter (the reference stays gray; `valuesByVersion`, `ScatterMetadataOverlay`)
+  buttons in the header). Color by outcome paints **both** versions' scatters
+  by sample id (`applyScatterOverlay`, `ScatterMetadataOverlay`)
   and adds a 4th outcome `new data` (`Outcome`; in the candidate's training set
   but not the reference's, via `fetchAllFilteredSampleIds` on `dataset_state`).
   If the training lists can't be fetched, a warning snackbar says no sample is
   marked new data. Compare button on the dashboard bar shows only with 2+
   models on the dashboard (web-ui #3656).
+
+### Stored version comparison (analysis report "Progress")
+
+Separate from the panel above: node-server computes it **in its own process** (no
+engine job or pod) and stores one record per model in Mongo `versioncomparisons`
+(`node-server/src/comparisons/`; `_id` = the model's `experimentId`).
+
+- **"Previous version"** (`previousModel`, `modelOrder.ts`): the same person's
+  nearest earlier model with a complete evaluation, else anyone's.
+- **Started by:** publishing an analysis report (`recordComparison`, not
+  awaited), `tl_compare_versions`, or `POST /comparisons/getVersionComparison`.
+  `demo` users never start a run.
+- **States:** `ready | computing | failed | first | superseded | none`. A ready
+  step goes out of date when either version's evaluation, insights revision,
+  failure modes or failure-mode settings change. Runs queue one at a time,
+  heartbeat every 30s and fail after 15 min (`RUN_LIMITS`, `logic.ts`).
+- **UI:** `NativeReport` → `useReportProgress`
+  (`web-ui/src/analysis-reports/reportProgress.ts`). ⚠️ It calls
+  `api.getVersionComparison` only if the API client has it; web-ui pins
+  `@tensorleap/api-client` 11.0.204, which predates the route (node-server is
+  11.0.206), so expect **no Progress section** until web-ui bumps the client.
+  Verify through MCP, the endpoint or Mongo meanwhile.
 
 ---
 

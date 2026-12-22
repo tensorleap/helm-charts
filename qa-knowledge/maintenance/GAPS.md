@@ -14,6 +14,21 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-22 — manual refresh (stored version comparisons)
+Reviewed: helm-charts `fbec1a07..0b68d1ad` (KB change, image tags, chart 1.6.131); engine `04dc743d..dbca8b4c` (curation user-facing errors and warnings, stratified resplitting, instance-pool memory bound, small fixes); node-server `54a5beeb..d9747e73` (comparisons module, `tl_compare_versions`, Domain Gap pre-check); web-ui `1f4fbd73..82a158f7` (compare view dialog removed, report Progress section); leap-cli, code-loader unchanged.
+Changed:
+- 01-architecture.md — chart snapshot 1.6.131.
+- 02-components.md — `/comparisons` route, `tl_compare_versions`, SKILLS_LEVEL 6, two Mongo collections.
+- 03-data-flows.md — compare dialog replaced by panel links, Color by outcome on both scatters, stored comparison section.
+- 07-failure-modes.md — readable curation job errors.
+- 09-job-catalog.md — Domain Gap pre-check, split-across stratification, Label Next / Pruning warnings.
+- manifest.json — 03 now tracks comparisons, analysis-reports and url paths.
+Open gaps:
+- Report Progress section: from source, web-ui's pinned api-client (11.0.204) lacks `getVersionComparison`, so the UI should not show it; not checked on a running install. Worth confirming with the product owner.
+- The Analysis Reports feature is still documented only in part.
+- Engine instance-pool depth sizing (#2754) has no KB coverage.
+- Redis key/queue names in 03 still not re-verified against the #2735 rewrite.
+
 ## 2026-12-20 — manual refresh (paired compare queries)
 Reviewed: helm-charts `09d93b62..fbec1a07` (KB-only changes); engine `3a2cbacb..04dc743d` (#2760 marks the Build Model job step when the ONNX model is loaded — no KB claim covers it); node-server `5efff024..54a5beeb` (#1976 paired compare stats); web-ui, leap-cli, code-loader unchanged.
 Changed:

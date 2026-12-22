@@ -32,6 +32,10 @@
       "web-ui/src/sample-collection/**",
       "web-ui/src/ui/atoms/**",
       "node-server/src/sampleCollections/**",
+      "node-server/src/comparisons/**",
+      "node-server/src/analysis-reports/**",
+      "web-ui/src/analysis-reports/**",
+      "web-ui/src/url/**",
       "leap-cli/cmd/**"
     ],
     "04-job-types-and-lifecycle.md": [
