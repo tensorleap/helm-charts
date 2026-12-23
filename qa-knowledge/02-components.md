@@ -170,7 +170,9 @@ downed dependency marks the pod unready without restart-looping it.
   settings, tests, synthetic data, and level 6 `tl_compare_versions`, which
   replaces `tl_compare_link`: it computes, stores and returns a version's
   progress against the previous one, also writes `note`/`fixes`/`group`, and
-  for any other pair returns only a `?compare=<reference>..<candidate>` link)
+  for any other pair returns only a `?compare=<reference>..<candidate>` link;
+  naming the previous version with nothing stored for the pair adds that link to
+  the answer)
   (`leap-cli/pkg/mcp/server.go`, `tools_export.go`, `tools_publish.go`);
   node-server itself owns the tool implementations
   (`src/mcp/tools/{annotations,code,insights,insightSettings,jobs,labeling,

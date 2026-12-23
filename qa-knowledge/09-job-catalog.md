@@ -320,6 +320,14 @@ insight from a **user-picked** set of samples instead of an automatically-discov
 cluster: the labeled (training/validation/test) samples matching `es_filters` become the
 insight's core, then it runs through the same extend/severity/metrics/automatic-test/MI/top-panel/
 aggressor-fixing pipeline as an automatic insight (no sub-insights, never published).
+- **Recommended samples may be re-picked (automatic and manual insights):** flag
+  `FIXING_DIVERSITY` (on by default) replaces redundant top picks (near-copies)
+  with ones that cover the insight's validation/test members
+  (`engine/src_tensorleap/trainer/aggressor_fixing/diversity.py`). The number of
+  recommended units is unchanged; redundancy below `GATE_ON` leaves the list as
+  is. The outcome (`changed`, `reason`) is under `diversity` in the extras saved
+  with the insight's aggressor-fixing blob; a change also logs
+  `diversity re-picked the … recommended units`.
 - **Trigger:** Sample Collections drawer → a collection's **Fix Aggressor** action
   (`handleFixAggressor` in `web-ui/src/sample-collection/CollectionsDrawerContent.tsx`) opens the
   DS Curation dialog on its **MANUAL_INSIGHT** tab (`ManualInsightTabContent.tsx`), prefilled with

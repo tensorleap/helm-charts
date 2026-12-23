@@ -14,6 +14,20 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-22 — manual refresh (report Progress live, diverse recommended samples)
+Reviewed: helm-charts `0b68d1ad..dfca1475` (KB only); engine `dbca8b4c..2b907433` (#2753 fixing diversity); node-server `d9747e73..605b5c62` (comparison wording and fixes, CI client generation); web-ui `82a158f7..1f789a33` (report Progress on api-client 11.0.206, report-opened event); leap-cli, code-loader unchanged.
+Changed:
+- 02-components.md — `tl_compare_versions` link when nothing is stored.
+- 03-data-flows.md — Progress section now shows; Held / project-level wording; `analysis_report_opened`.
+- 09-job-catalog.md — `FIXING_DIVERSITY` re-pick of recommended samples.
+Open gaps:
+- Progress section and diversity re-pick read from source only, not checked on a running install.
+- The Analysis Reports feature is still documented only in part.
+- Engine instance-pool depth sizing (#2754) has no KB coverage.
+- Redis key/queue names in 03 still not re-verified against the #2735 rewrite.
+
+---
+
 ## 2026-12-22 — manual refresh (stored version comparisons)
 Reviewed: helm-charts `fbec1a07..0b68d1ad` (KB change, image tags, chart 1.6.131); engine `04dc743d..dbca8b4c` (curation user-facing errors and warnings, stratified resplitting, instance-pool memory bound, small fixes); node-server `54a5beeb..d9747e73` (comparisons module, `tl_compare_versions`, Domain Gap pre-check); web-ui `1f4fbd73..82a158f7` (compare view dialog removed, report Progress section); leap-cli, code-loader unchanged.
 Changed:
