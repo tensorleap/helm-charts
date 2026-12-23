@@ -6,25 +6,25 @@
       "remote": "git@github.com:tensorleap/helm-charts.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "0b68d1ad11da13ebc0d6c322bceacab6ac459fa5"
+      "built_from_sha": "dfca14754d5a120b506a444a4e588a217a8ec9a4"
     },
     "engine": {
       "remote": "git@github.com:tensorleap/engine.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "dbca8b4c5142c224da80e3d2e1807379a1476ea0"
+      "built_from_sha": "2b907433d49976f9586916692fd705be7e93a786"
     },
     "node-server": {
       "remote": "git@github.com:tensorleap/node-server.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "d9747e73d41278a55c5d262fa7c0177876b8a968"
+      "built_from_sha": "605b5c622c763dc1bd3ae748da181793ae8bdbd1"
     },
     "web-ui": {
       "remote": "git@github.com:tensorleap/web-ui.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "82a158f7eea9298493979cb6061822963f0be29c"
+      "built_from_sha": "1f789a33c1b33f4afef8c3ba2d81f818baf328a5"
     },
     "leap-cli": {
       "remote": "git@github.com:tensorleap/leap-cli.git",

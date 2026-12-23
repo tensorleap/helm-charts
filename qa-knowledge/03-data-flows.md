@@ -263,11 +263,17 @@ engine job or pod) and stores one record per model in Mongo `versioncomparisons`
   failure modes or failure-mode settings change. Runs queue one at a time,
   heartbeat every 30s and fail after 15 min (`RUN_LIMITS`, `logic.ts`).
 - **UI:** `NativeReport` → `useReportProgress`
-  (`web-ui/src/analysis-reports/reportProgress.ts`). ⚠️ It calls
-  `api.getVersionComparison` only if the API client has it; web-ui pins
-  `@tensorleap/api-client` 11.0.204, which predates the route (node-server is
-  11.0.206), so expect **no Progress section** until web-ui bumps the client.
-  Verify through MCP, the endpoint or Mongo meanwhile.
+  (`web-ui/src/analysis-reports/reportProgress.ts`) calls
+  `api.getVersionComparison` (`@tensorleap/api-client` 11.0.206). A 404 (server
+  without the route) shows the report with no **Progress section**. In
+  `ReportView.tsx`: a header **Progress · N versions** button and a one-line
+  step summary; an **Overall metric by version** chart; failure modes the
+  report's version no longer flags listed as **Project-level failure modes**,
+  folded by state. The state key `unchanged` reads **Held** (also in
+  `tl_compare_versions`).
+- Opening a report sends the Mixpanel event `analysis_report_opened`
+  (`source` = `reports_tab | another_report | direct_link`); reloading the page
+  on the open report sends none (`reportOpened.ts`).
 
 ---
 
