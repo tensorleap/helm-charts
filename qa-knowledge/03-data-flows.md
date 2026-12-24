@@ -272,8 +272,14 @@ engine job or pod) and stores one record per model in Mongo `versioncomparisons`
   folded by state. The state key `unchanged` reads **Held** (also in
   `tl_compare_versions`).
 - Opening a report sends the Mixpanel event `analysis_report_opened`
-  (`source` = `reports_tab | another_report | direct_link`); reloading the page
-  on the open report sends none (`reportOpened.ts`).
+  (`source` = `reports_tab | another_report | new_report_banner |
+  direct_link`); reloading the page on the open report sends none
+  (`reportOpened.ts`).
+- **New-report banner** (`NewReportBanner.tsx`, above the dashboard): "New
+  analysis report" + **open report** for the newest report of the current project
+  that the user has neither opened nor dismissed, with "N more in the Reports
+  tab". Hidden while a report is open. Dismiss covers every unopened report
+  (UI-state keys `openedAnalysisReports`, `dismissedAnalysisReportBanners`).
 
 ---
 

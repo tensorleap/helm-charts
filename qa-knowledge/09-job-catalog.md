@@ -124,6 +124,7 @@ labeled `jobType=SLIM_LS`, no companions" (and `hasWorker=false`).
 - **Success:** `scatter.json` present at `vis/<vis_artifact_id>/population_exploration/digest/<digest>/scatter.json` → status FINISHED; UI renders scatter dots inside the PE dashlet (no stable `id` any more — Guiding Tour ids removed, locate by topbar label).
 - **UI states:** processing → "processing…" placeholder; empty → "No samples"; error → "Population Exploration creation failed" + Retry, or "Evaluate failed" when the prerequisite eval failed. (None of these states have a stable `id`/`data-testid` any more.)
 - **Failure:** `NoSamplesInLS` (no LS samples match filters); stale LS indicators → "run evaluate with population exploration again".
+- **No `filtered_data.csv[.zip]` in the digest folder any more** (engine #2767): the dashlet's samples download is served by the API, see [Population CSV Export](#population-csv-export--not-a-k8s-job).
 
 ### Fetch Similar
 - **Trigger:** multi-select samples → **Fetch Similar** action (MUI button `label="Fetch Similar"`) → `POST /visualizations/fetchSimilar` then `getFetchSimilarStatus`. **Re-runs only if the prior status is FAILED.** Scheduled CPU (`preferCpu=true`).
@@ -444,6 +445,26 @@ sample-viewer grid surface with Streaming Samples Vis above.
   `exportStoredCsv` streams it keeping only the chosen `columns` (path must be
   `.csv`, `.csv.zip` or `.csv.tar.gz` inside the project, else `UserError`).
   It acquires the same `acquireExportSlot` as the samples export (same 429).
+
+---
+
+## Population CSV Export  *(not a k8s job)*
+- **Trigger:** Population Exploration dashlet **Download Samples** (`DownloadAllSamplesButton.tsx`;
+  with several versions selected, pick one) → `POST
+  /sample-collection/getPopulationCsvColumns` → column picker → `POST
+  /sample-collection/exportPopulationCsv` (node-server
+  `src/sampleCollections/populationCsv.ts`). Needs no finished PE job or bucket file.
+- **Rows:** every sample of the version matching the dashlet and global filters
+  in the current image/instance mode, limited to those the shown latent space
+  covers. Not the scatter's `numOfSamples` subset. No row cap (no 413), rows in
+  index order.
+- **Limits:** shares the `samplesCsvExport` page size and concurrency slots with
+  the samples export (429 when busy).
+- **Success:** `text/csv` attachment; the UI names it
+  `filtered_data_<versionName>.csv`; booleans are written `True`/`False`.
+- **Failure:** 404 when nothing matches or the latent space has no stored
+  samples; an unknown or empty column list is a `UserError`. A failure to read
+  the columns shows as a snackbar error.
 
 ---
 

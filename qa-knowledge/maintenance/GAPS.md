@@ -14,6 +14,20 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-24 — manual refresh (population CSV from the API, new-report banner, UI links)
+Reviewed: helm-charts `dfca1475..e58852b9` (KB only); engine `2b907433..e96e2148` (#2767 no `filtered_data` CSV per scatter); node-server `605b5c62..53cd2137` (#1989 population CSV export, #1990 link origin); web-ui `1f789a33..b3a1d8b3` (#3682 download from the API, #3681 report banner); leap-cli `0a2c57c9..71de90d9` (`tl_publish_report` link); code-loader unchanged.
+Changed:
+- 02-components.md — population CSV endpoints; where user-facing links start.
+- 03-data-flows.md — new-report banner and its `analysis_report_opened` source.
+- 09-job-catalog.md — Population CSV Export section; no `filtered_data` file in the digest folder.
+Open gaps:
+- Population CSV export, report banner and link origin read from source only, not checked on a running install.
+- The Analysis Reports feature is still documented only in part.
+- Engine instance-pool depth sizing (#2754) has no KB coverage.
+- Redis key/queue names in 03 still not re-verified against the #2735 rewrite.
+
+---
+
 ## 2026-12-22 — manual refresh (report Progress live, diverse recommended samples)
 Reviewed: helm-charts `0b68d1ad..dfca1475` (KB only); engine `dbca8b4c..2b907433` (#2753 fixing diversity); node-server `d9747e73..605b5c62` (comparison wording and fixes, CI client generation); web-ui `82a158f7..1f789a33` (report Progress on api-client 11.0.206, report-opened event); leap-cli, code-loader unchanged.
 Changed:
