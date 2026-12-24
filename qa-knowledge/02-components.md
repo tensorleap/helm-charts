@@ -146,6 +146,12 @@ downed dependency marks the pod unready without restart-looping it.
   429. Driven from web-ui's `CollectionMetadataTable.tsx` via
   `samplesCsvExportApi.ts` → the shared `DownloadManagerContext` (download
   progress panel), not a direct bucket presigned URL.
+- `/sample-collection/getPopulationCsvColumns` / `exportPopulationCsv` — the
+  Population Exploration dashlet's samples download: the version's filtered
+  population streamed as CSV straight from Elasticsearch, no row cap, only the
+  samples the shown latent space covers (`populationCsv.ts`,
+  `latentSpaceSamples.ts`). Same AI-access `sampleRows` gate and export slots
+  as the samples export. Web-ui: `populationCsvApi.ts`.
 - `/stored-csv` — getStoredCsvColumns (`{columns, defaultColumns, fileSize}`),
   exportStoredCsv (streams an engine-written `.csv`/`.csv.zip`/`.csv.tar.gz`
   from project storage with only the requested `columns`; JWT + AI-access
@@ -198,6 +204,13 @@ downed dependency marks the pod unready without restart-looping it.
   not MCP actions. (Also newly registered in this merge but not detailed
   here: `tools/synthetic.ts`'s `tl_start_synthetic`/`tl_get_synthetic` —
   see open gaps.)
+
+**Links handed to users** (MCP tool links, `analysis-export`, and
+`analysis-reports/publish`'s `link`) start at `users.uiOrigin`, the address the
+user's browser last opened the UI at (saved on `auth/login` / `auth/whoAmI`,
+`src/users/uiOrigin.ts`), falling back to the request's own origin
+(`uiBaseFor`, `src/mcp/context.ts`). `tl_publish_report` returns that `link`,
+or builds one from `linkPath` against an older server.
 
 **Mongo collections** (`db: tensorleap`): `jobs`, `versions`, `projects`, `users`,
 `teams`, `notifications`, `dashboards`, `visualizations`, `insights`,
