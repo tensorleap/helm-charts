@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - master
+    paths-ignore:
+      - RELEASE_NOTES.md
 
 jobs:
   install-server-local-build:

@@ -191,6 +191,7 @@ version, a matching leap-cli.
 │   ├─ Set up Python                                              │
 │   ├─ Generate Release Notes & Update Jira fixVersion            │
 │   ├─ Commit Release Notes                                       │
+│   ├─ Publish Release Notes to master                            │
 │   └─ Notify Slack - Release Complete                            │
 └──────────────┬──────────────────────────────┬───────────────────┘
                │                              │

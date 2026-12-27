@@ -240,19 +240,40 @@ jobs:
           JIRA_DOMAIN: https://tensorleap.atlassian.net
           CREATE_FIX_VERSION: 'true'
           UPDATE_FIX_VERSION: 'true'
-        run: make release-notes
+        run: |
+          git fetch origin master
+          if git cat-file -e origin/master:RELEASE_NOTES.md 2>/dev/null; then
+            git show origin/master:RELEASE_NOTES.md > RELEASE_NOTES.md
+          fi
+          make release-notes
+        shell: bash
 
       - name: Commit Release Notes
-        if: hashFiles('RELEASE_NOTES.md') != ''
+        if: hashFiles('RELEASE_NOTES_LATEST.md') != ''
         uses: EndBug/add-and-commit@v9
         with:
           add: 'RELEASE_NOTES.md'
           message: "docs: update release notes for v${{ steps.get_version.outputs.version }}"
           github_token: ${{ secrets.TENSORLEAP_OPS_GITHUB_TOKEN }}
 
+      - name: Publish Release Notes to master
+        if: hashFiles('RELEASE_NOTES_LATEST.md') != ''
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.get_version.outputs.version }}
+        run: |
+          git fetch origin master
+          git worktree add --detach "$RUNNER_TEMP/master-release-notes" origin/master
+          cp RELEASE_NOTES.md "$RUNNER_TEMP/master-release-notes/RELEASE_NOTES.md"
+          cd "$RUNNER_TEMP/master-release-notes"
+          git add RELEASE_NOTES.md
+          git commit -m "docs: update release notes for v${VERSION}"
+          git push origin HEAD:master
+        shell: bash
+
       - name: Warn when release notes missing
-        if: hashFiles('RELEASE_NOTES.md') == ''
-        run: echo "::warning::RELEASE_NOTES.md not found. Skipping commit and Slack file upload."
+        if: hashFiles('RELEASE_NOTES_LATEST.md') == ''
+        run: echo "::warning::Release notes were not generated. Skipping commit and Slack file upload."
 
       - name: Notify Slack - Release Complete
         id: slack_release
@@ -293,7 +314,7 @@ jobs:
             }
 
       - name: Upload release notes file to Slack thread
-        if: hashFiles('RELEASE_NOTES.md') != ''
+        if: hashFiles('RELEASE_NOTES_LATEST.md') != ''
         continue-on-error: true
         env:
           SLACK_TOKEN: ${{ secrets.SLACK_TOKEN }}
@@ -301,7 +322,7 @@ jobs:
           THREAD_TS: ${{ steps.slack_release.outputs.ts }}
           VERSION: ${{ steps.get_version.outputs.version }}
         run: |
-          FILE_PATH="RELEASE_NOTES.md"
+          FILE_PATH="RELEASE_NOTES_LATEST.md"
           FILE_NAME="RELEASE_NOTES.md"
           FILE_SIZE=$(wc -c < "$FILE_PATH")
           # Step 1: Get upload URL (files.upload is deprecated; use new external upload flow)
