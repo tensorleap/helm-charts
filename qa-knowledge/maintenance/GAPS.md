@@ -14,6 +14,16 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-27 — manual refresh (upgrade actions, unlabeled-analysis image total)
+Reviewed: helm-charts `e58852b9..81d30e73` (KB, release-notes generator and release workflow); engine `e96e2148..cd4c02ec` (#2768 image total); web-ui `b3a1d8b3..b6e41e07` (#3683 collection grid stays loaded); leap-cli `71de90d9..a36c19be` (#340 upgrade actions); node-server, code-loader unchanged.
+Changed:
+- 02-components.md — `leap server upgrade` prints and saves upgrade actions.
+- 09-job-catalog.md — unlabeled total on image-level runs of instance projects.
+Open gaps:
+- `RELEASE_NOTES.md` is not on helm-charts `master` yet, so upgrades cannot read the notes until the next production release publishes it. That publish step is `continue-on-error`; check that the file lands.
+- Both changes read from source only, not checked on a running install.
+- Carried over: population CSV export, report banner, link origin, report Progress and diversity re-pick not checked live; Analysis Reports documented only in part; instance-pool depth sizing (#2754) uncovered; Redis names in 03 not re-verified against #2735.
+
 ## 2026-12-24 — manual refresh (population CSV from the API, new-report banner, UI links)
 Reviewed: helm-charts `dfca1475..e58852b9` (KB only); engine `2b907433..e96e2148` (#2767 no `filtered_data` CSV per scatter); node-server `605b5c62..53cd2137` (#1989 population CSV export, #1990 link origin); web-ui `1f789a33..b3a1d8b3` (#3682 download from the API, #3681 report banner); leap-cli `0a2c57c9..71de90d9` (`tl_publish_report` link); code-loader unchanged.
 Changed:

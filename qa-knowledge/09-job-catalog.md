@@ -292,7 +292,8 @@ low-performance "aggressor" clusters, and a per-sample trust/confidence score
   `analysis_id` is the job id — unlike Dataset Balancing/Splitting/Labeling this is **not** keyed by
   `digest_<d>` (it mirrors `DomainGapStore`'s per-run, version-coupled directory instead). Per-sample
   OOD/trust results are written separately as display metadata (for the Population Exploration
-  scatter), not into `stats.json`.
+  scatter), not into `stats.json`. On an element-instance project, an image-level run leaves instance
+  rows out of `total_unlabeled_size`, so it counts images (`_total_unlabeled_size`).
 - **Success:** job FINISHED + `stats.json` present (`hasStatsFile=true`) + a new row in the UNLABELED
   tab's DataGridPro.
 - **Apply as dashboard top panel:** a row can mint a top panel via `applyUnlabeledAnalysisTopPanel`
