@@ -17,6 +17,8 @@ Chart.lock
 # Python virtual environment
 venv/
 
+RELEASE_NOTES_LATEST.md
+
 # Generated Slack payload for the daily showstoppers message
 slack-showstoppers.json
 
