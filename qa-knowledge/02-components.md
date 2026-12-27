@@ -402,7 +402,7 @@ deps pinned exactly; bundled tarballs updated via `helm dependency build`.
 `[--local --yes --data-dir --tag --gpus --gpu-devices --port --python-packages-dir --container-runtime]`
 (`--container-runtime docker|podman` picks the k3d host engine; default = saved engine in `manifests/params.yaml`, else `$DOCKER_HOST`, else Docker if it answers, else rootful Podman at `/run/podman/podman.sock`; see `docs/PODMAN.md`),
 (`--python-packages-dir` = wheel folder, validated for existence/readability/`.whl` files, mounted read-only via `global.pythonPackages` hostPath or `existingClaim`; env `PYTHON_PACKAGES_DIR`), `upgrade`
-(always latest; minor bump → reinstall), `reinstall`, `uninstall`
+(always latest; minor bump → reinstall; after a successful upgrade leap-cli prints the "Action required on upgrade" entries of the releases crossed, read from helm-charts `master`'s `RELEASE_NOTES.md` — override with `TL_RELEASE_NOTES_URL` — and saves them to `<data-dir>/next-steps.txt`; releases nobody assessed, or unreadable notes, are reported as not checked; `leap-cli pkg/releasenotes`, `cmd/server/upgrade_actions.go`), `reinstall`, `uninstall`
 `[--purge|--cleanup|--clear-data|--custom]`,
 `run`/`up`/`start`, `stop`/`down`, `check` *(stub — prints only "Check command")*,
 `pack`/`pack-installation` (airgap), `create-manifest`, **`tools`** (embedded k3d +
