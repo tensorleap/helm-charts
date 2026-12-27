@@ -5,23 +5,31 @@ import re
 from pathlib import Path
 from datetime import datetime
 from collections import defaultdict
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 # =============================================================================
 # Configuration
 # =============================================================================
 
 # Projects to include in release notes
-# PROJECTS = ["EN", "NGNB", "BF", "SR"]
-PROJECTS = ["EN"]
+PROJECTS = ["EN", "NGNB"]
 
 FIX_VERSION_JIRA_FIELD= "fixVersion"
 
 # JQL query for finding done tickets without a fix version
 JQL_TEMPLATE = f'project in ({", ".join(PROJECTS)}) AND status = Done AND {FIX_VERSION_JIRA_FIELD} IS EMPTY ORDER BY issuetype ASC'
 
+UPGRADE_ACTION_FIELD_NAME = "Upgrade action"
+
 # Output file path
 OUTPUT_FILE = "RELEASE_NOTES.md"
+LATEST_OUTPUT_FILE = "RELEASE_NOTES_LATEST.md"
+
+AGENT_GUIDE_FILE = "release-notes-agent-guide.md"
+AGENT_GUIDE_START = "<!-- agent-guide:start -->"
+AGENT_GUIDE_END = "<!-- agent-guide:end -->"
+
+RELEASE_SEPARATOR = "\n\n---\n\n"
 
 
 
@@ -84,6 +92,34 @@ def categorize_issue_type(issue_type: str) -> str:
     return '📝 Other'
 
 
+def find_upgrade_action_field_ids(jira_fields: List[dict]) -> List[str]:
+    wanted = UPGRADE_ACTION_FIELD_NAME.lower()
+    return [field["id"] for field in jira_fields if field.get("name", "").strip().lower() == wanted]
+
+
+def rich_text_to_plain(node: dict) -> str:
+    if node.get("type") == "text":
+        return node.get("text", "")
+    if node.get("type") == "hardBreak":
+        return "\n"
+    text = "".join(rich_text_to_plain(child) for child in node.get("content", []))
+    return text + "\n" if node.get("type") in ("paragraph", "heading") else text
+
+
+def collect_upgrade_actions(issues: List[Issue], field_ids: List[str]) -> Optional[Dict[str, str]]:
+    if not field_ids:
+        return None
+    actions = {}
+    for issue in issues:
+        for field_id in field_ids:
+            value = issue.raw["fields"].get(field_id)
+            text = rich_text_to_plain(value) if isinstance(value, dict) else (value or "")
+            if text.strip():
+                actions[issue.key] = text.strip()
+                break
+    return actions
+
+
 def create_fix_version(jira: JIRA, project_key: str, version_name: str) -> bool:
     """Create a FixVersion in Jira project. Returns True if created or already exists."""
     print(f"\n📌 Creating Jira FixVersion '{version_name}' in project {project_key}...")
@@ -102,7 +138,7 @@ def create_fix_version(jira: JIRA, project_key: str, version_name: str) -> bool:
         return False
 
 
-def generate_release_notes(issues: List[Issue], version: str, jira_domain: str) -> str:
+def generate_release_notes(issues: List[Issue], version: str, jira_domain: str, upgrade_actions: Optional[Dict[str, str]] = None) -> str:
     """Generate markdown release notes."""
     # Group issues by category
     categories = defaultdict(list)
@@ -121,6 +157,26 @@ def generate_release_notes(issues: List[Issue], version: str, jira_domain: str) 
     lines.append(f"")
     lines.append("---")
     lines.append("")
+
+    lines.append("## ⚠️ Action required on upgrade")
+    lines.append("")
+    if upgrade_actions is None:
+        lines.append(f'Not assessed: the tickets in this release had no "{UPGRADE_ACTION_FIELD_NAME}" field.')
+        lines.append("")
+    elif not upgrade_actions:
+        lines.append("No ticket in this release was marked as requiring action.")
+        lines.append("")
+    for issue in issues:
+        action = (upgrade_actions or {}).get(issue.key)
+        if not action:
+            continue
+        lines.append(f"### [{issue.key}]({jira_domain}/browse/{issue.key}): {issue.fields.summary}")
+        lines.append("")
+        for line in action.splitlines():
+            line = line.strip()
+            if line:
+                lines.append(line if line.startswith(("- ", "* ")) else f"- {line}")
+        lines.append("")
     
     # Define category order
     category_order = [
@@ -140,6 +196,16 @@ def generate_release_notes(issues: List[Issue], version: str, jira_domain: str) 
             lines.append("")
     
     return "\n".join(lines)
+
+
+def assemble_release_notes_file(release_notes: str, existing_content: str, agent_guide: str) -> str:
+    if AGENT_GUIDE_END in existing_content:
+        existing_content = existing_content.split(AGENT_GUIDE_END, 1)[1]
+    existing_content = existing_content.strip()
+    guide_block = f"{AGENT_GUIDE_START}\n{agent_guide.strip()}\n\n---\n{AGENT_GUIDE_END}\n\n"
+    if existing_content:
+        return guide_block + release_notes.strip() + RELEASE_SEPARATOR + existing_content + "\n"
+    return guide_block + release_notes.strip() + "\n"
 
 
 # =============================================================================
@@ -178,6 +244,8 @@ def main():
             create_fix_version(jira, project, version)
         print()
     
+    upgrade_action_field_ids = find_upgrade_action_field_ids(jira.fields())
+
     # Build JQL query
     jql_query = JQL_TEMPLATE
     print(f"🔍 JQL: {jql_query}\n")
@@ -185,7 +253,7 @@ def main():
     # Fetch issues (enhanced_search_issues handles pagination automatically)
     all_issues = list(jira.enhanced_search_issues(
         jql_query,
-        fields=['summary', 'issuetype', 'project']
+        fields=['summary', 'issuetype', 'project', *upgrade_action_field_ids]
     ))
     
     print(f"\n📊 Total issues found: {len(all_issues)}\n")
@@ -195,7 +263,8 @@ def main():
         return
     
     # Generate release notes
-    release_notes = generate_release_notes(all_issues, version, JIRA_DOMAIN)
+    upgrade_actions = collect_upgrade_actions(all_issues, upgrade_action_field_ids)
+    release_notes = generate_release_notes(all_issues, version, JIRA_DOMAIN, upgrade_actions)
     
     # Print to console
     print("=" * 60)
@@ -211,15 +280,13 @@ def main():
         with open(output_path, 'r', encoding='utf-8') as f:
             existing_content = f.read()
     
-    # Prepend new release notes with a separator
-    separator = "\n\n---\n\n"
-    if existing_content:
-        new_content = release_notes + separator + existing_content
-    else:
-        new_content = release_notes
+    agent_guide = (script_dir / AGENT_GUIDE_FILE).read_text(encoding='utf-8')
+    new_content = assemble_release_notes_file(release_notes, existing_content, agent_guide)
     
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write(new_content)
+
+    (script_dir.parent / LATEST_OUTPUT_FILE).write_text(release_notes, encoding='utf-8')
     
     print(f"\n✅ Release notes saved to: {output_path}")
     

@@ -419,6 +419,14 @@ release-notes:
 	@echo "Running release note generator..."
 	@venv/bin/python scripts/jira-release-integration.py
 
+.PHONY: test-release-notes
+test-release-notes:
+	@if [ ! -d "venv" ]; then \
+		python3 -m venv venv; \
+	fi
+	@venv/bin/pip install --quiet jira
+	@venv/bin/python -m unittest discover -s scripts -p 'test_*.py'
+
 .PHONY: jira-check
 jira-check:
 	@if [ ! -d "venv" ]; then \
