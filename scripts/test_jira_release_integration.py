@@ -20,15 +20,6 @@ def make_issue(key, summary, issue_type, **custom_fields):
     )
 
 
-class BuildJqlTest(unittest.TestCase):
-    def test_engine_project_is_limited_to_tickets_done_since_its_start_date(self):
-        jql = notes.build_jql()
-
-        self.assertIn('(project = NGNB AND statusCategoryChangedDate >= "2026-12-21")', jql)
-        self.assertIn("project = EN OR", jql)
-        self.assertIn("status = Done AND fixVersion IS EMPTY", jql)
-
-
 class UpgradeActionsTest(unittest.TestCase):
     def test_reads_the_field_of_either_project_as_plain_or_rich_text(self):
         field_ids = notes.find_upgrade_action_field_ids([

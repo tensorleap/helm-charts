@@ -14,9 +14,10 @@ from typing import Dict, List, Optional
 # Projects to include in release notes
 PROJECTS = ["EN", "NGNB"]
 
-PROJECT_INCLUDED_SINCE = {"NGNB": "2026-12-21"}
-
 FIX_VERSION_JIRA_FIELD= "fixVersion"
+
+# JQL query for finding done tickets without a fix version
+JQL_TEMPLATE = f'project in ({", ".join(PROJECTS)}) AND status = Done AND {FIX_VERSION_JIRA_FIELD} IS EMPTY ORDER BY issuetype ASC'
 
 UPGRADE_ACTION_FIELD_NAME = "Upgrade action"
 
@@ -89,17 +90,6 @@ def categorize_issue_type(issue_type: str) -> str:
     if any(t in type_lower for t in ['story', 'task', 'improvement', 'feature', 'enhancement']):
         return '✨ New Features & Improvements'
     return '📝 Other'
-
-
-def build_jql() -> str:
-    project_clauses = []
-    for project in PROJECTS:
-        since = PROJECT_INCLUDED_SINCE.get(project)
-        if since:
-            project_clauses.append(f'(project = {project} AND statusCategoryChangedDate >= "{since}")')
-        else:
-            project_clauses.append(f'project = {project}')
-    return f'({" OR ".join(project_clauses)}) AND status = Done AND {FIX_VERSION_JIRA_FIELD} IS EMPTY ORDER BY issuetype ASC'
 
 
 def find_upgrade_action_field_ids(jira_fields: List[dict]) -> List[str]:
@@ -257,7 +247,7 @@ def main():
     upgrade_action_field_ids = find_upgrade_action_field_ids(jira.fields())
 
     # Build JQL query
-    jql_query = build_jql()
+    jql_query = JQL_TEMPLATE
     print(f"🔍 JQL: {jql_query}\n")
     
     # Fetch issues (enhanced_search_issues handles pagination automatically)
