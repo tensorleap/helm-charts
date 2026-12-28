@@ -2,6 +2,7 @@
 
 | File Name | Last Modified |
 |-----------|---------------|
+| [tl-manifest-1.6.131-linux-amd64.tar.gz](https://tensorleap-assets.s3.amazonaws.com/airgap-versions/tl-manifest-1.6.131-linux-amd64.tar.gz) | 2026-12-28T14:24:37.000Z |
 | [tl-manifest-1.6.129-linux-amd64.tar.gz](https://tensorleap-assets.s3.amazonaws.com/airgap-versions/tl-manifest-1.6.129-linux-amd64.tar.gz) | 2026-12-21T20:12:29.000Z |
 | [tl-manifest-1.6.114-linux-amd64.tar.gz](https://tensorleap-assets.s3.amazonaws.com/airgap-versions/tl-manifest-1.6.114-linux-amd64.tar.gz) | 2026-11-18T13:50:22.000Z |
 | [tl-manifest-1.6.112-linux-amd64.tar.gz](https://tensorleap-assets.s3.amazonaws.com/airgap-versions/tl-manifest-1.6.112-linux-amd64.tar.gz) | 2026-11-09T20:16:34.000Z |
@@ -51,4 +52,3 @@
 | [tl-manifest-1.5.26-linux-amd64.tar.gz](https://tensorleap-assets.s3.amazonaws.com/airgap-versions/tl-manifest-1.5.26-linux-amd64.tar.gz) | 2026-01-20T09:33:25.000Z |
 | [tl-manifest-1.5.25-linux-amd64.tar.gz](https://tensorleap-assets.s3.amazonaws.com/airgap-versions/tl-manifest-1.5.25-linux-amd64.tar.gz) | 2026-01-19T15:42:28.000Z |
 | [tl-manifest-1.5.20-linux-amd64.tar.gz](https://tensorleap-assets.s3.amazonaws.com/airgap-versions/tl-manifest-1.5.20-linux-amd64.tar.gz) | 2026-01-12T12:37:41.000Z |
-| [tl-manifest-1.4.98-linux-amd64.tar.gz](https://tensorleap-assets.s3.amazonaws.com/airgap-versions/tl-manifest-1.4.98-linux-amd64.tar.gz) | 2025-12-22T14:41:36.000Z |
