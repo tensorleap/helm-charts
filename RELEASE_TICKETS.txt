@@ -1,0 +1,7 @@
+# The Jira tickets whose code is in the images this branch pins.
+# Update Images rewrites this file on master, in the commit that moves the pins.
+# Release Production lists these tickets in the release notes and gives them the release number.
+# On a version branch, add a line with a ticket key to list a ticket by hand.
+EN-2698  Evaluate: per-insight population scatters fail to precompute — cluster file path loses its project prefix before the display step
+NGNB-559  Splitting with "split across" metadata produces wrong splits and reports success
+NGNB-560  DS-Curation jobs that fail because of the data show "General error, please contact Tensorleap support"

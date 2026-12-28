@@ -15,7 +15,7 @@ This document describes all GitHub Actions workflows and reusable actions in the
 - **`_install_server.yml`** - Reusable workflow to install Tensorleap server using leap-cli
 - **`_release_cli.yml`** ("Release CLI") - Releases leap-cli for a production version, or as a prerelease for a release candidate (callable + manual; dry-run mode)
 - **`release_airgap_pack.yml`** - Builds and uploads airgap pack to S3 (callable + manual)
-- **`update_images.yml`** - Waits for web-ui build, updates image tags in charts
+- **`update_images.yml`** - Waits for web-ui build, lists the Done Jira tickets in `RELEASE_TICKETS.txt` and tags them "Next release", updates image tags in charts
 - **`ecr_public_cleanup.yml`** - Weekly (Sunday night) and manual: deletes feature-branch / untagged / master images at least 30 days old from the public ECR registry; manual runs are dry run by default
 
 ### CI Workflows
@@ -190,6 +190,7 @@ version, a matching leap-cli.
 │   │   └─ Tag: manifest-X.X.X                                   │
 │   ├─ Set up Python                                              │
 │   ├─ Generate Release Notes & Update Jira fixVersion            │
+│   │   └─ the tickets in this branch's RELEASE_TICKETS.txt       │
 │   ├─ Commit Release Notes                                       │
 │   ├─ Publish Release Notes to master                            │
 │   └─ Notify Slack - Release Complete                            │
@@ -220,8 +221,8 @@ contracts line in the release thread.
 - Installer module tag (`vA.B.N`)
 - leap-cli release (`v0.0.N`), committed on leap-cli branch `X.X.X`
 - Airgap pack uploaded to S3
-- Release notes updated
-- Jira fixVersion created/updated
+- Release notes updated, listing the tickets in the branch's `RELEASE_TICKETS.txt`
+- Jira fixVersion created (as released) and set on those tickets
 - Slack notification
 
 ---
@@ -401,15 +402,50 @@ candidate), `cli_note`, `installer_version`, `api_version`, `skills_ref`
 │   ├─ Checkout repository                                        │
 │   ├─ Configure Git                                              │
 │   ├─ Install js-yaml                                            │
+│   ├─ List the tickets of the next release (master only)         │
+│   │   ├─ Done EN / NGNB tickets with no fix version             │
+│   │   ├─ Write RELEASE_TICKETS.txt                              │
+│   │   └─ Set fix version "Next release" on them in Jira         │
 │   ├─ Update charts (GitHub Script)                              │
 │   │   ├─ Get latest image tags: engine, node-server, web-ui     │
 │   │   ├─ Update values.yaml files                               │
 │   │   ├─ Bump chart versions                                    │
 │   │   └─ Update *-latest-image files                            │
 │   ├─ Extract image names (make build-helm, make update-images)  │
-│   └─ Commit changes                                             │
+│   └─ Commit changes (the pins and RELEASE_TICKETS.txt together) │
 └─────────────────────────────────────────────────────────────────┘
 ```
+
+### Which tickets a release lists
+
+`RELEASE_TICKETS.txt` is the list of Jira tickets (projects EN and NGNB) whose
+code is in the images a branch pins.
+
+1. **Update Images** asks Jira for the Done tickets with no fix version before
+   it reads the product masters, so a ticket on the list was Done before its
+   code was pinned. A Done ticket with an open pull request is left for a later
+   run. The list is committed with the pins, and the tickets get the fix
+   version "Next release".
+2. **Release Candidate** cuts the version branch from master, so the branch
+   carries the list as it was at the cut. Later Update Images runs change the
+   list on master only.
+3. **Release Production** lists the tickets of its own branch's list in the
+   release notes and replaces "Next release" with the release number. A ticket
+   tagged "Next release" after the cut is not on the branch's list and keeps
+   "Next release" for a later release.
+
+Release Production also reads the product repos:
+
+- A ticket named by a commit that is on a version branch and not on master (a
+  backport) joins the release.
+- A listed ticket named by a master commit that the release does not have is
+  held for the next release.
+
+Commits that name no ticket are not seen by either check. To list a ticket by
+hand, add its key to `RELEASE_TICKETS.txt` on the version branch, or set its
+fix version to the release number in Jira.
+
+Tickets resolved before 21 Dec 2026 (the 1.6.129 release) are never listed.
 
 ---
 
@@ -676,4 +712,4 @@ graph TD
 
 ### Notifications
 - **Slack**: Production releases notify `#releases` channel
-- **Jira**: fixVersion created and issues updated automatically
+- **Jira**: Update Images tags Done tickets "Next release"; Release Production gives the tickets of its branch's `RELEASE_TICKETS.txt` the release number
