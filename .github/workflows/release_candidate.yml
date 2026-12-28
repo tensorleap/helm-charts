@@ -148,14 +148,24 @@ jobs:
           echo "is_new_branch=$IS_NEW_BRANCH" >> "$GITHUB_OUTPUT"
         shell: bash
 
+      # The RC ships the images the charts pin (the last Update Images), which
+      # the product repos' masters may have moved past since. Their version
+      # branches are cut at those pinned commits, so a later Patch on this
+      # version adds only what was merged to the branches, not what master
+      # gained in between.
+      # Runs on every RC from master, not only when the helm-charts version
+      # branch is new: that branch is pushed by the step above, so a run that
+      # fails here would find it on the re-run and never cut the product
+      # branches. A branch that exists is left as it is.
       - name: Create external RC branches
-        if: steps.checkout_rc_branch.outputs.is_new_branch == 'true'
+        if: github.ref_name == 'master'
         run: |
           make create-external-rc-branches
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.TENSORLEAP_OPS_GITHUB_TOKEN }}
           BRANCH_NAME: ${{ steps.checkout_rc_branch.outputs.rc_branch }}
+          AT_PINNED_IMAGES: "true"
 
       - name: Notify Slack about new RC branches
         if: steps.checkout_rc_branch.outputs.is_new_branch == 'true'
