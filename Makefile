@@ -458,6 +458,14 @@ release-notes:
 	@echo "Running release note generator..."
 	@venv/bin/python scripts/jira-release-integration.py
 
+.PHONY: next-release-tickets
+next-release-tickets:
+	@if [ ! -d "venv" ]; then \
+		python3 -m venv venv; \
+	fi
+	@venv/bin/pip install --quiet jira
+	@venv/bin/python scripts/jira-release-integration.py next-release
+
 .PHONY: test-release-notes
 test-release-notes:
 	@if [ ! -d "venv" ]; then \

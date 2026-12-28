@@ -33,6 +33,26 @@ jobs:
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
       - run: npm install js-yaml
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Runs before the masters are read: a ticket that is Done by now has its
+      # code in the commits pinned below. A ticket set to Done while this run
+      # pins is left for the next run.
+      - name: List the tickets of the next release and tag them in Jira
+        id: next_release
+        if: github.ref_name == 'master'
+        continue-on-error: true
+        env:
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_EMAIL: omri.yonatani@tensorleap.ai
+          JIRA_DOMAIN: https://tensorleap.atlassian.net
+        run: make next-release-tickets
+        shell: bash
+      - name: Warn when the tickets were not listed
+        if: steps.next_release.outcome == 'failure'
+        run: echo "::warning::Listing the tickets of the next release failed, see the step above. The images are still updated; the next Update Images run lists and tags the tickets this run missed."
       - name: Update charts
         uses: actions/github-script@v6
         with:
