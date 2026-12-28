@@ -102,6 +102,19 @@ jobs:
               updated = true;
             }
 
+            // leap-cli has no image to pin, so its master commit is recorded here.
+            // The weekly sweep builds its CLI from this commit, and Release
+            // Candidate cuts leap-cli's version branch at it. No chart changes
+            // with it, so it bumps no chart version.
+            const {
+              data: { sha: leapCliSha },
+            } = await github.rest.repos.getCommit({
+              owner: 'tensorleap',
+              repo: 'leap-cli',
+              ref: 'master',
+            });
+            fs.writeFileSync('leap-cli-pinned-commit', `${leapCliSha}\n`);
+
             if (updated) {
               const chartPath = 'charts/tensorleap/Chart.yaml';
               const chartFile = fs.readFileSync(chartPath, 'utf-8');

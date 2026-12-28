@@ -15,7 +15,7 @@ This document describes all GitHub Actions workflows and reusable actions in the
 - **`_install_server.yml`** - Reusable workflow to install Tensorleap server using leap-cli
 - **`_release_cli.yml`** ("Release CLI") - Releases leap-cli for a production version, or as a prerelease for a release candidate (callable + manual; dry-run mode)
 - **`release_airgap_pack.yml`** - Builds and uploads airgap pack to S3 (callable + manual)
-- **`update_images.yml`** - Waits for web-ui build, updates image tags in charts
+- **`update_images.yml`** - Waits for web-ui build, updates image tags in charts, records leap-cli's master commit for the weekly sweep and the next RC
 - **`ecr_public_cleanup.yml`** - Weekly (Sunday night) and manual: deletes feature-branch / untagged / master images at least 30 days old from the public ECR registry; manual runs are dry run by default
 
 ### CI Workflows
@@ -86,7 +86,7 @@ This document describes all GitHub Actions workflows and reusable actions in the
 │   ├─ Create external RC branches (every RC from master;         │
 │   │   existing branches are left as they are)                   │
 │   │   └─ engine/node-server/web-ui: at the commits charts pin   │
-│   │   └─ leap-cli: from master                                  │
+│   │   └─ leap-cli: at the commit in leap-cli-pinned-commit      │
 │   ├─ Set up Helm                                                │
 │   ├─ Extract image names (make build-helm, make update-images)  │
 │   ├─ Get chart version                                          │
@@ -262,7 +262,7 @@ publishes the same CLI as a prerelease, `v0.0.N-rc.M`.
 │   ├─ Check out helm-charts tooling + the X.X.X release branch   │
 │   ├─ Refuse an unreleased or older version (real run only)      │
 │   │   └─ RC: refuse a branch head that is not that RC           │
-│   ├─ Check out leap-cli X.X.X (master if the branch is missing) │
+│   ├─ Check out leap-cli X.X.X (no branch: its pinned commit)    │
 │   ├─ Regenerate pkg/tensorleapapi (regen-leap-cli-api.sh)       │
 │   │   └─ swagger.json from the shipped node-server image,       │
 │   │      node-server's own generator script at the same commit  │
@@ -409,7 +409,8 @@ candidate), `cli_note`, `installer_version`, `api_version`, `skills_ref`
 │   │   ├─ Get latest image tags: engine, node-server, web-ui     │
 │   │   ├─ Update values.yaml files                               │
 │   │   ├─ Bump chart versions                                    │
-│   │   └─ Update *-latest-image files                            │
+│   │   ├─ Update *-latest-image files                            │
+│   │   └─ Record leap-cli master in leap-cli-pinned-commit       │
 │   ├─ Extract image names (make build-helm, make update-images)  │
 │   └─ Commit changes                                             │
 └─────────────────────────────────────────────────────────────────┘

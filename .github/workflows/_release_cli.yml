@@ -179,8 +179,17 @@ jobs:
       - name: Find the leap-cli version branch
         id: leap_cli
         run: |
+          pinned=""
+          if [ -f release/leap-cli-pinned-commit ]; then
+            pinned="$(tr -d '[:space:]' < release/leap-cli-pinned-commit)"
+          fi
           if gh api "repos/tensorleap/leap-cli/branches/${VERSION}" >/dev/null 2>&1; then
             echo "ref=${VERSION}" >> "$GITHUB_OUTPUT"
+          elif [[ "$pinned" =~ ^[0-9a-f]{40}$ ]]; then
+            # Where Release Candidate cuts the branch: the commit Update Images
+            # recorded, which the weekly sweep built its CLI from.
+            echo "::notice::leap-cli has no ${VERSION} branch; starting it from ${pinned:0:8}, the commit in leap-cli-pinned-commit"
+            echo "ref=${pinned}" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::leap-cli has no ${VERSION} branch; starting it from master"
             echo "ref=master" >> "$GITHUB_OUTPUT"
@@ -314,7 +323,7 @@ jobs:
           if [ -n "$RELEASE_CANDIDATE" ]; then
             echo "Not pushed to ${VERSION}: the tag of ${RELEASE_CANDIDATE}'s CLI will hold this commit"
           else
-            # Creates the branch when it started from master.
+            # Creates the branch when leap-cli had none.
             git push origin "HEAD:refs/heads/${VERSION}"
           fi
 

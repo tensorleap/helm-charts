@@ -152,7 +152,9 @@ jobs:
       # the product repos' masters may have moved past since. Their version
       # branches are cut at those pinned commits, so a later Patch on this
       # version adds only what was merged to the branches, not what master
-      # gained in between.
+      # gained in between. leap-cli has no image: its branch is cut at the
+      # commit in leap-cli-pinned-commit, which Update Images records and the
+      # weekly sweep builds its CLI from.
       # Runs on every RC from master, not only when the helm-charts version
       # branch is new: that branch is pushed by the step above, so a run that
       # fails here would find it on the re-run and never cut the product
