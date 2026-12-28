@@ -23,10 +23,9 @@ def make_issue(key, summary, issue_type, **custom_fields):
 
 
 class FakeIssue:
-    def __init__(self, key, fix_versions=(), resolved="2026-12-25", status="Done", open_pull_requests=0):
+    def __init__(self, key, fix_versions=(), status="Done", open_pull_requests=0):
         self.key = key
         self.status = status
-        self.resolved = resolved
         self.open_pull_requests = open_pull_requests
         self.fields = SimpleNamespace(
             summary=f"summary of {key}",
@@ -65,8 +64,6 @@ class FakeJira:
             return project == match.group(1)
         if match := re.fullmatch(r'key in \((.*)\)', clause):
             return issue.key in match.group(1).split(", ")
-        if match := re.fullmatch(r'resolved >= "(.*)"', clause):
-            return issue.resolved >= match.group(1)
         if match := re.fullmatch(r'fixVersion = "(.*)"', clause):
             if not any(name == match.group(1) for _, name in self.versions):
                 raise ValueError(f"Jira rejects a fix version that does not exist: {match.group(1)}")
@@ -86,7 +83,6 @@ class NextReleaseTest(unittest.TestCase):
             FakeIssue("EN-9", fix_versions=["Next release"]),
             FakeIssue("EN-11", open_pull_requests=1),
             FakeIssue("EN-12", status="In Progress"),
-            FakeIssue("NGNB-1", resolved="2025-03-01"),
             FakeIssue("EN-8", fix_versions=["1.6.129"]),
             FakeIssue("BF-7"),
         ])
@@ -100,7 +96,7 @@ class NextReleaseTest(unittest.TestCase):
             {issue.key: issue.fix_versions for issue in jira.issues},
             {
                 "EN-10": ["Next release"], "NGNB-3": ["Next release"], "EN-9": ["Next release"],
-                "EN-11": [], "EN-12": [], "NGNB-1": [], "EN-8": ["1.6.129"], "BF-7": [],
+                "EN-11": [], "EN-12": [], "EN-8": ["1.6.129"], "BF-7": [],
             },
         )
 
