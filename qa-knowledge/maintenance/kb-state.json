@@ -1,12 +1,12 @@
 {
   "_note": "Baselines the QA KB was last verified against. The maintenance agent diffs each repo's track_branch HEAD against built_from_sha to find changes, then bumps these values in its PR. If built_from_sha is NOT an ancestor of track_branch HEAD (e.g. a feature-branch baseline), the agent falls back to a time-window diff and treats that repo's docs as full re-verify. A null built_from_sha means the repo was just added to tracking \u2014 the first refresh full-verifies its docs, then records a real SHA.",
-  "last_verified_utc": "2026-12-27",
+  "last_verified_utc": "2026-12-28",
   "repos": {
     "helm-charts": {
       "remote": "git@github.com:tensorleap/helm-charts.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "81d30e732698ff1ce7f3ed74f6a8cbb93597ddef"
+      "built_from_sha": "51d1397e901ad14517ba0831158696df19c0562e"
     },
     "engine": {
       "remote": "git@github.com:tensorleap/engine.git",
@@ -18,13 +18,13 @@
       "remote": "git@github.com:tensorleap/node-server.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "53cd213778b72fd86e3ebb7f143253b30de1163e"
+      "built_from_sha": "48e0f93daf22a78fe0494d109c8f9d8ddd24f69b"
     },
     "web-ui": {
       "remote": "git@github.com:tensorleap/web-ui.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "b6e41e07b772347f947c3f33915712c2e53fdb6a"
+      "built_from_sha": "10668df5569512296133e4378cece8e22305067e"
     },
     "leap-cli": {
       "remote": "git@github.com:tensorleap/leap-cli.git",

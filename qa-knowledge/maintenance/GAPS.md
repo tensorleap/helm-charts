@@ -14,6 +14,19 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-28 — manual refresh (analysis report list, failure-mode history, regression tests)
+Reviewed: helm-charts `81d30e73..51d1397e` (release pipeline, release notes, image tags, chart 1.6.132); node-server `53cd2137..48e0f93d` (#1991, #1992); web-ui `b6e41e07..10668df5` (#3685, #3686); engine, leap-cli, code-loader unchanged.
+Changed:
+- 01-architecture.md — chart snapshot 1.6.132.
+- 03-data-flows.md — report opens on progress with one failure-mode list; new comparison answer fields; adding regression tests from the report.
+Open gaps:
+- web-ui `10668df5` pins api-client 11.0.206, so per its own source comment the blocks, stories, tests and earlier-report bar stay hidden. Confirm on a running install; bumping the pin is a web-ui change.
+- Report UI read from source only, not checked on a running install.
+- `RELEASE_NOTES.md` is now on helm-charts `master` (last run's gap closed).
+- Carried over: population CSV export, report banner, link origin, diversity re-pick, upgrade actions and unlabeled image total not checked live; Analysis Reports documented only in part; instance-pool depth sizing (#2754) uncovered; Redis names in 03 not re-verified against #2735.
+
+---
+
 ## 2026-12-27 — manual refresh (upgrade actions, unlabeled-analysis image total)
 Reviewed: helm-charts `e58852b9..81d30e73` (KB, release-notes generator and release workflow); engine `e96e2148..cd4c02ec` (#2768 image total); web-ui `b3a1d8b3..b6e41e07` (#3683 collection grid stays loaded); leap-cli `71de90d9..a36c19be` (#340 upgrade actions); node-server, code-loader unchanged.
 Changed:
