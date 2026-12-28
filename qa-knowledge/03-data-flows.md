@@ -247,7 +247,7 @@ the two versions side by side.
   marked new data. Compare button on the dashboard bar shows only with 2+
   models on the dashboard (web-ui #3656).
 
-### Stored version comparison (analysis report "Progress")
+### Stored version comparison (analysis report progress)
 
 Separate from the panel above: node-server computes it **in its own process** (no
 engine job or pod) and stores one record per model in Mongo `versioncomparisons`
@@ -262,15 +262,31 @@ engine job or pod) and stores one record per model in Mongo `versioncomparisons`
   step goes out of date when either version's evaluation, insights revision,
   failure modes or failure-mode settings change. Runs queue one at a time,
   heartbeat every 30s and fail after 15 min (`RUN_LIMITS`, `logic.ts`).
+- **Answer fields from node-server 11.0.207** (`groupView.ts`, `logic.ts`):
+  each group entry has `history` (one point per version that measured it:
+  `state`, `flagged`, `gap` to the rest of the data, `closed`, `samples`,
+  `fix`) and `tests` (ids of project tests whose single `cluster` filter names
+  only that failure mode's cluster files); the answer has `newest` and
+  `newerReport`. Steps computed earlier have no `gap`.
+  `tl_compare_versions` reports the test count as `regressionTests`.
 - **UI:** `NativeReport` → `useReportProgress`
   (`web-ui/src/analysis-reports/reportProgress.ts`) calls
-  `api.getVersionComparison` (`@tensorleap/api-client` 11.0.206). A 404 (server
-  without the route) shows the report with no **Progress section**. In
-  `ReportView.tsx`: a header **Progress · N versions** button and a one-line
-  step summary; an **Overall metric by version** chart; failure modes the
-  report's version no longer flags listed as **Project-level failure modes**,
-  folded by state. The state key `unchanged` reads **Held** (also in
-  `tl_compare_versions`).
+  `api.getVersionComparison`. A 404 (server without the route) shows the report
+  without progress. `ReportView.tsx` opens on a headline ("N of M failure modes
+  fixed"), state tiles and a **Version history** table, then one **Failure
+  modes** list (search, sort, tile filter): Open, then Fixed, with fixed
+  earlier and set aside folded. Rows open in place. The state key `unchanged`
+  reads **Held** (also in `tl_compare_versions`).
+- **Needs a newer api-client than web-ui pins:** the per-version blocks, gap and
+  **Regression test** columns, row stories and the earlier-report bar
+  (`EarlierBar`, which links to the newest report and removes test adding and
+  decisions there) read the 11.0.207 fields. web-ui pins
+  `@tensorleap/api-client` 11.0.206, which drops them (comment in
+  `reportProgress.ts`), so expect none of these until the pin is bumped.
+- **Adding tests from the report** (`useReportTests.tsx`, same dependency): **Add
+  test** / **Add the missing N** confirms first (`AddTestsDialog`), skips tests
+  with the same rule on the same sample files (`sameTest`), and calls
+  `createSessionTest`; names read `<test> — Failure Mode #<n> (<version>)`.
 - Opening a report sends the Mixpanel event `analysis_report_opened`
   (`source` = `reports_tab | another_report | new_report_banner |
   direct_link`); reloading the page on the open report sends none
