@@ -326,7 +326,19 @@ create-external-rc-branches:
 	SOURCES=()
 	for REPO in "$${REPOS[@]}"; do
 	  VALUES="charts/tensorleap/charts/$${REPO#tensorleap/}/values.yaml"
-	  if [ "$$AT_PINNED_IMAGES" = "true" ] && [ -f "$$VALUES" ]; then
+	  PIN_FILE="$${REPO#tensorleap/}-pinned-commit"
+	  if [ "$$AT_PINNED_IMAGES" = "true" ] && [ -f "$$PIN_FILE" ]; then
+	    # A repo with no image (leap-cli): the commit Update Images recorded
+	    PINNED="$$(tr -d '[:space:]' < "$$PIN_FILE")"
+	    if ! [[ "$$PINNED" =~ ^[0-9a-f]{40}$$ ]]; then
+	      echo "❌ $$PIN_FILE does not hold a full commit sha: '$$PINNED'" >&2
+	      exit 1
+	    fi
+	    SOURCE="at $${PINNED:0:8}, the commit in $$PIN_FILE"
+	    BASE_SHA=$$(curl -s -H "Authorization: token $$GITHUB_TOKEN" \
+	      -H "Accept: application/vnd.github.v3+json" \
+	      "https://api.github.com/repos/$$REPO/commits/$$PINNED" | jq -r '.sha')
+	  elif [ "$$AT_PINNED_IMAGES" = "true" ] && [ -f "$$VALUES" ]; then
 	    # The commit the charts pin: image tags are <ref>-<sha8>
 	    IMAGE_TAG="$$(read_value "$$VALUES" image_tag)"
 	    SHORT_SHA="$$(sha_of_tag "$$IMAGE_TAG")"
