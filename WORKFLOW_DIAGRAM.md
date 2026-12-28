@@ -445,7 +445,9 @@ Commits that name no ticket are not seen by either check. To list a ticket by
 hand, add its key to `RELEASE_TICKETS.txt` on the version branch, or set its
 fix version to the release number in Jira.
 
-Tickets resolved before 21 Dec 2026 (the 1.6.129 release) are never listed.
+The first Update Images run with this flow lists every Done ticket that has no
+fix version, old ones included, so the first release cut after it lists them
+all once. From then on a run lists only the tickets done since the run before.
 
 ---
 

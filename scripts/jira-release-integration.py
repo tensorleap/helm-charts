@@ -22,15 +22,13 @@ FIX_VERSION_JIRA_FIELD= "fixVersion"
 
 NEXT_RELEASE = "Next release"
 
-# Tickets resolved before the 1.6.129 release never get a fix version from this script
-TRACKED_SINCE = "2026-12-21"
-
 DONE_JQL = f'project in ({", ".join(PROJECTS)}) AND status = Done'
-UNTAGGED_JQL = f'{DONE_JQL} AND resolved >= "{TRACKED_SINCE}" AND {FIX_VERSION_JIRA_FIELD} IS EMPTY'
+UNTAGGED_JQL = f'{DONE_JQL} AND {FIX_VERSION_JIRA_FIELD} IS EMPTY'
 OPEN_PULL_REQUEST_JQL = f'{UNTAGGED_JQL} AND development[pullrequests].open > 0'
 NEXT_RELEASE_JQL = f'{DONE_JQL} AND {FIX_VERSION_JIRA_FIELD} = "{NEXT_RELEASE}"'
 
 TICKETS_FILE = "RELEASE_TICKETS.txt"
+KEYS_PER_QUERY = 100
 TICKETS_FILE_HEADER = """# The Jira tickets whose code is in the images this branch pins.
 # Update Images rewrites this file on master, in the commit that moves the pins.
 # Release Production lists these tickets in the release notes and gives them the release number.
@@ -268,8 +266,9 @@ def select_release_issues(jira: JIRA, version: str, listed: List[str], backporte
     wanted = (set(listed) - held) | backported
 
     issues = {}
-    if wanted:
-        keys = ", ".join(sorted(wanted, key=ticket_sort_key))
+    wanted = sorted(wanted, key=ticket_sort_key)
+    for start in range(0, len(wanted), KEYS_PER_QUERY):
+        keys = ", ".join(wanted[start:start + KEYS_PER_QUERY])
         for issue in search(jira, f'key in ({keys}) AND status = Done', fields + ['fixVersions']):
             versions = {fix_version.name for fix_version in issue.fields.fixVersions}
             if versions <= {NEXT_RELEASE, version}:
