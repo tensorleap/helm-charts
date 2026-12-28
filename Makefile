@@ -301,6 +301,9 @@ checkout-patch-branch:
 # Create version branches in external repositories (engine, node-server, web-ui, leap-cli)
 # Requires: GITHUB_TOKEN and BRANCH_NAME environment variables
 # Optional: BASE_BRANCH - branch to cut from in each repo (defaults to master)
+# Optional: AT_PINNED_IMAGES=true - cut engine, node-server and web-ui at the commit their
+#   image_tag pins in this checkout's charts, not at the head of BASE_BRANCH, so the branches
+#   hold the build the charts ship. leap-cli has no pin and is still cut from BASE_BRANCH.
 .PHONY: create-external-rc-branches
 .ONESHELL:
 create-external-rc-branches:
@@ -314,17 +317,41 @@ create-external-rc-branches:
 	  exit 1
 	fi
 	BASE_BRANCH="$${BASE_BRANCH:-master}"
-	REPOS="tensorleap/engine tensorleap/node-server tensorleap/web-ui tensorleap/leap-cli"
-	for REPO in $$REPOS; do
-	  echo "Creating branch $$BRANCH_NAME in $$REPO (from $$BASE_BRANCH)..."
-	  # Get the SHA of the base branch
-	  BASE_SHA=$$(curl -s -H "Authorization: token $$GITHUB_TOKEN" \
-	    -H "Accept: application/vnd.github.v3+json" \
-	    "https://api.github.com/repos/$$REPO/git/ref/heads/$$BASE_BRANCH" | jq -r '.object.sha')
+	AT_PINNED_IMAGES="$${AT_PINNED_IMAGES:-false}"
+	source scripts/lib/release-common.sh
+	REPOS=(tensorleap/engine tensorleap/node-server tensorleap/web-ui tensorleap/leap-cli)
+	# Find every commit before creating anything, so a commit that cannot be found
+	# leaves no repo with a branch.
+	BASE_SHAS=()
+	SOURCES=()
+	for REPO in "$${REPOS[@]}"; do
+	  VALUES="charts/tensorleap/charts/$${REPO#tensorleap/}/values.yaml"
+	  if [ "$$AT_PINNED_IMAGES" = "true" ] && [ -f "$$VALUES" ]; then
+	    # The commit the charts pin: image tags are <ref>-<sha8>
+	    IMAGE_TAG="$$(read_value "$$VALUES" image_tag)"
+	    SHORT_SHA="$$(sha_of_tag "$$IMAGE_TAG")"
+	    SOURCE="at $$SHORT_SHA, the commit of its image tag $$IMAGE_TAG"
+	    BASE_SHA=$$(curl -s -H "Authorization: token $$GITHUB_TOKEN" \
+	      -H "Accept: application/vnd.github.v3+json" \
+	      "https://api.github.com/repos/$$REPO/commits/$$SHORT_SHA" | jq -r '.sha')
+	  else
+	    # The head of the base branch
+	    SOURCE="from $$BASE_BRANCH"
+	    BASE_SHA=$$(curl -s -H "Authorization: token $$GITHUB_TOKEN" \
+	      -H "Accept: application/vnd.github.v3+json" \
+	      "https://api.github.com/repos/$$REPO/git/ref/heads/$$BASE_BRANCH" | jq -r '.object.sha')
+	  fi
 	  if [ "$$BASE_SHA" = "null" ] || [ -z "$$BASE_SHA" ]; then
-	    echo "❌ Failed to get SHA of branch $$BASE_BRANCH for $$REPO" >&2
+	    echo "❌ Failed to get the commit to cut $$BRANCH_NAME $$SOURCE in $$REPO" >&2
 	    exit 1
 	  fi
+	  BASE_SHAS+=("$$BASE_SHA")
+	  SOURCES+=("$$SOURCE")
+	done
+	for i in "$${!REPOS[@]}"; do
+	  REPO="$${REPOS[$$i]}"
+	  BASE_SHA="$${BASE_SHAS[$$i]}"
+	  echo "Creating branch $$BRANCH_NAME in $$REPO ($${SOURCES[$$i]})..."
 	  # Create the branch
 	  RESPONSE=$$(curl -s -w "\n%{http_code}" -X POST \
 	    -H "Authorization: token $$GITHUB_TOKEN" \

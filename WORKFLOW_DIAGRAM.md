@@ -83,6 +83,9 @@ This document describes all GitHub Actions workflows and reusable actions in the
 │   ├─ Checkout RC branch (make checkout-rc-branch)               │
 │   │   └─ From master: creates branch X.X.X with version X.X.X-rc.0│
 │   │   └─ From branch: bumps RC version (X.X.X-rc.0 → X.X.X-rc.1)│
+│   ├─ Create external RC branches (new version branch only)      │
+│   │   └─ engine/node-server/web-ui: at the commits charts pin   │
+│   │   └─ leap-cli: from master                                  │
 │   ├─ Set up Helm                                                │
 │   ├─ Extract image names (make build-helm, make update-images)  │
 │   ├─ Get chart version                                          │
