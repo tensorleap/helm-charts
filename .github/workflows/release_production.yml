@@ -231,10 +231,14 @@ jobs:
         with:
           python-version: '3.12'
 
+      # The notes list the tickets in this branch's RELEASE_TICKETS.txt, the
+      # list Update Images committed with the pins this branch was cut with,
+      # and the tickets named by commits backported to the version branches.
       - name: Generate Release Notes & Update Jira fixVersion
         id: release_notes
         continue-on-error: true
         env:
+          GITHUB_TOKEN: ${{ secrets.TENSORLEAP_OPS_GITHUB_TOKEN }}
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
           JIRA_EMAIL: omri.yonatani@tensorleap.ai
           JIRA_DOMAIN: https://tensorleap.atlassian.net
