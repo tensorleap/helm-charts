@@ -2,3 +2,51 @@
 # Update Images rewrites this file on master, in the commit that moves the pins.
 # Release Production lists these tickets in the release notes and gives them the release number.
 # On a version branch, add a line with a ticket key to list a ticket by hand.
+NGNB-315  Investigate missing ElasticSearch fields when running instances with Zeitview metrics
+NGNB-317  Integrate LeapLogger with Streaming Handler
+NGNB-318  Change CSV file format to comma-separated
+NGNB-319  Investigate discrepancy in error handling for custom latent dimensions
+NGNB-322  Improve error messaging for empty population exploration results due to conflicting filters
+NGNB-323  Unlabelled data not indexing into Elasticsearch in latest RC
+NGNB-325  Investigate and fix non-deterministic behaviour in insights generation
+NGNB-326  Synthetic Improvements: Implement Code-Loader
+NGNB-327  Synthetic improvements: Validate assets and contracts
+NGNB-405  Evaluation crash when metric has <100 unique values and 0-20% null values
+NGNB-406  Prevent evaluation failure when semantic LS computation fails
+NGNB-407  Create a Leap analysis skill - first phase
+NGNB-409  Compute PCA for instance samples 
+NGNB-410  Evaluate jobs that fully succeed are marked FAILED by a RabbitMQ teardown error
+NGNB-411  Fix exception swallowing in leaploader.py and leapbinder.py
+NGNB-412  OOM on Domain Gap job
+NGNB-415  Support excluding specific input/output latent spaces from insights analysis
+NGNB-416  Add population selection from collections to domain gap flow
+NGNB-418  Fix domain gap failure and merge engine pull request
+NGNB-420  Investigate NoUsableLayersError in Visdrone domain gap heatmaps
+NGNB-423  Fix labelling flow visibility for instance runs
+NGNB-424  Fix Out of Memory (OOM) error for domain gap in demo environment
+NGNB-425  Fix integration skill inaccuracies regarding GPU utilisation and evaluation status - optimization skill
+NGNB-426  Investigate OOM-kill of Mobileye 1M-sample eval job
+NGNB-428  Ensure non-low-perf insights do not swallow exceptions during Phase 0b
+NGNB-429  Evaluation job deadlocked in 'Build Model' due to worker pod scheduling starvation
+NGNB-430  Integration skill improvement
+NGNB-438  Synthetic Resume: Continuation fields on SyntheticJobRequest
+NGNB-439  Synthetic Resume: Pre-work - dead calibration state and additional-samples dedup
+NGNB-440  Synthetic Resume: Durable checkpoint and trial journal
+NGNB-441  Synthetic Resume: Restore calibration from checkpoint and journal
+NGNB-442  Synthetic Resume: Continue-synthetic worker flow
+NGNB-443  Define the set of aggressors, data split, and training protocol and train v1 of the aggressor benchamrk
+NGNB-444  Custom-latent-space extraction during evaluation
+NGNB-445  Investigate Domain Gap functionality crash for Sony
+NGNB-446  Runtime Observability PR
+NGNB-448  Sanity + local-run
+NGNB-450  Suggest a report for Tensorleap
+NGNB-451  Implement instance-to-image mapping strategy for latent space labelling
+NGNB-453  StreamingHandlerScaler never scales down idle streaming-handlers, so evaluate jobs hold nodes indefinitely
+NGNB-456  Optimise and add logging for coreset_furthest_first_batched in auto-infer mode
+NGNB-458  OOM On Domain Gap- Train domain gap classifier 
+NGNB-459  Implement settings optimisation skill for evaluation runtime
+NGNB-461  Remove Extended from failure modes
+NGNB-462  Fallback to batch=1 mechanism is broke
+NGNB-547  Aggressor fixing diversity (3/3): ship to production, publish benchmark and results
+NGNB-549  Population exploration job on a large dataset runs ~5 minutes: it rewrites an 827 MB CSV after the scatter is already stored
+NGNB-551  Unlabeled Analysis (image level) reports a total that adds instance rows to images: "1,505 of 15,355 unlabeled samples"
