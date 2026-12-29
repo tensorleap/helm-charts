@@ -14,6 +14,19 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-29 — manual refresh (compare only reported versions, per-user streaming queue, report layout)
+Reviewed: helm-charts `51d1397e..3f426240` (KB, image tags, chart 1.6.133); engine `cd4c02ec..5a197f1e` (#2772); node-server `48e0f93d..0ab20a0b` (#1996, #2005, #2008, #2010); web-ui `10668df5..970dd94e` (#3689, #3690, #3693, #3695); leap-cli `a36c19be..20aa543c` (#341); code-loader unchanged.
+Changed:
+- 01-architecture.md — chart snapshot 1.6.133.
+- 02-components.md — previous version for `tl_compare_versions`, report written unasked; saved license on install.
+- 03-data-flows.md — previous version, state meanings, rules version, report layout, api-client 11.0.207, compare Select, per-user queue.
+- 09-job-catalog.md — streaming samples job and queue per user.
+Open gaps:
+- Closed: web-ui now pins api-client 11.0.207.
+- All of the above read from source only, not checked on a running install.
+- MCP latent space explanations (#2008) are not described in the KB.
+- Carried over: population CSV export, report banner, link origin, diversity re-pick, upgrade actions and unlabeled image total not checked live; Analysis Reports documented only in part; instance-pool depth sizing (#2754) uncovered; Redis names in 03 not re-verified against #2735.
+
 ## 2026-12-28 — manual refresh (analysis report list, failure-mode history, regression tests)
 Reviewed: helm-charts `81d30e73..51d1397e` (release pipeline, release notes, image tags, chart 1.6.132); node-server `53cd2137..48e0f93d` (#1991, #1992); web-ui `b6e41e07..10668df5` (#3685, #3686); engine, leap-cli, code-loader unchanged.
 Changed:
