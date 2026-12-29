@@ -233,6 +233,10 @@ the two versions side by side.
 - **Passing tests are folded**: tests that pass on both versions
   (`stillPasses`) are hidden under Held behind an "N tests still pass · show"
   toggle; a test failing on both (`stillFails`) is held but drawn red.
+- **Select in a failure-mode card** replaces the scatter selection in **both**
+  versions with that failure mode's samples, matched by sample identity
+  (`FailureModeDetail`, web-ui #3690); the sample grid lists first the samples
+  most versions drew.
 - **Opening a card no longer touches the dashboard**: the open failure
   mode/test is panel-local state (`opened`), not the dashboard's insight
   filter (`displayInsight`/`handleGlobalFiltersChange` are no longer used
@@ -254,13 +258,17 @@ engine job or pod) and stores one record per model in Mongo `versioncomparisons`
 (`node-server/src/comparisons/`; `_id` = the model's `experimentId`).
 
 - **"Previous version"** (`previousModel`, `modelOrder.ts`): the same person's
-  nearest earlier model with a complete evaluation, else anyone's.
+  nearest earlier model that has an analysis report and a complete evaluation,
+  else anyone's. A model without a report is passed over (one that starts a
+  group still ends the history), so the second version of a project reads
+  `first` if the first one never got a report.
 - **Started by:** publishing an analysis report (`recordComparison`, not
   awaited), `tl_compare_versions`, or `POST /comparisons/getVersionComparison`.
   `demo` users never start a run.
 - **States:** `ready | computing | failed | first | superseded | none`. A ready
   step goes out of date when either version's evaluation, insights revision,
-  failure modes or failure-mode settings change. Runs queue one at a time,
+  failure modes or failure-mode settings change, or `RULES_VERSION` is bumped
+  (4 since node-server #2010). Runs queue one at a time,
   heartbeat every 30s and fail after 15 min (`RUN_LIMITS`, `logic.ts`).
 - **Answer fields from node-server 11.0.207** (`groupView.ts`, `logic.ts`):
   each group entry has `history` (one point per version that measured it:
@@ -269,21 +277,28 @@ engine job or pod) and stores one record per model in Mongo `versioncomparisons`
   only that failure mode's cluster files); the answer has `newest` and
   `newerReport`. Steps computed earlier have no `gap`.
   `tl_compare_versions` reports the test count as `regressionTests`.
+- **State meanings** (`groupView.ts`): `new` = first found in this version,
+  even if the samples did as badly before (caveat `firstFlaggedNotWorse`).
+  `cameBack` only after `fixed`; a failure mode that stopped being flagged
+  without being fixed stays open and is not "came back" when flagged again.
+- **Overall metrics:** with KPIs, the built-in loss is stored too, for display;
+  the KPIs alone decide the verdict.
 - **UI:** `NativeReport` → `useReportProgress`
   (`web-ui/src/analysis-reports/reportProgress.ts`) calls
   `api.getVersionComparison`. A 404 (server without the route) shows the report
-  without progress. `ReportView.tsx` opens on a headline ("N of M failure modes
-  fixed"), state tiles and a **Version history** table, then one **Failure
-  modes** list (search, sort, tile filter): Open, then Fixed, with fixed
-  earlier and set aside folded. Rows open in place. The state key `unchanged`
-  reads **Held** (also in `tl_compare_versions`).
-- **Needs a newer api-client than web-ui pins:** the per-version blocks, gap and
-  **Regression test** columns, row stories and the earlier-report bar
-  (`EarlierBar`, which links to the newest report and removes test adding and
-  decisions there) read the 11.0.207 fields. web-ui pins
-  `@tensorleap/api-client` 11.0.206, which drops them (comment in
-  `reportProgress.ts`), so expect none of these until the pin is bumped.
-- **Adding tests from the report** (`useReportTests.tsx`, same dependency): **Add
+  without progress. `ReportView.tsx` shows the report's tiles and **Summary**
+  first, then a **Progress** block: a headline ("N of M failure modes fixed"),
+  state tiles (click filters the list) and **Version history** (a graph per
+  overall metric, a version table and one block per failure mode). The
+  **Failure modes** list follows, with filter tabs (All and one per state),
+  search and sort: Open, then Fixed, which includes earlier fixes (folded),
+  and Set aside. Rows open in place. The state key `unchanged` reads **Held**
+  (also in `tl_compare_versions`).
+- **Fields from api-client 11.0.207** (web-ui pins it since #3693): the
+  per-version blocks, gap and **Regression test** columns, row stories and the
+  earlier-report bar (`EarlierBar`, which links to the newest report and removes
+  test adding and decisions there).
+- **Adding tests from the report** (`useReportTests.tsx`): **Add
   test** / **Add the missing N** confirms first (`AddTestsDialog`), skips tests
   with the same rule on the same sample files (`sameTest`), and calls
   `createSessionTest`; names read `<test> — Failure Mode #<n> (<version>)`.
@@ -336,7 +351,7 @@ in-memory client-side cache.
 | 3 | web-ui → node-server | `getCollectionSampleOrder` returns **cursor-paginated** sample identities (client fetches `TABLE_PAGE_SIZE=500` rows per page, capped server-side by `MAX_PAGE_SIZE=10_000`) with server-side **sort/filter**; `loadMore` rides `search_after` cursors | POST `…/sample-collection/getCollectionSampleOrder` 200 `{rows/samples, total, cursor}`; `total` drives the scrollbar |
 | 4 | web-ui (`VirtualizationGrid`) | Renders only the visible window **+ overscan**, re-rendering on **every scroll tick** (no debounce). Each `SampleCell` reads the vis cache reactively (`useVisStoreEntry` → `useSyncExternalStore`); a miss shows `CellLoader` | DOM: cells mount/unmount live while scrolling; uncached cells show a spinner, not a blank |
 | 5 | web-ui (debounced request) | ~300 ms **after scrolling stops**, two stacked trailing-only debounces (`VIEWPORT_DEBOUNCE_MS`→`VIS_REQUEST_DEBOUNCE_MS`, both 300) fire `requestVisualizations`. `sendVisRequest` **drops samples already cached** (`store.has`), **aborts the prior in-flight request**, re-ensures the job at most every **2 min** (`createStreamingSamplesVisJob`), then calls `generateStreamingSamplesVis(needed)` | POST `…/createStreamingSamplesVisJob` then `…/generateStreamingSamplesVis` fire **only after the scroll settles**; revisiting an already-loaded viewport issues **zero** `generateStreamingSamplesVis` calls (cache hit) |
-| 6 | engine (`STREAMING_SAMPLES_VIS`) | Renders the one visualizer **in memory** for the requested `sample_identities` (redis + generic-process, **no** streaming-handler — see [09](09-job-catalog.md#streaming-samples-vis-streaming_samples_vis)); pushes per-sample results back over RabbitMQ → node-server | `kubectl get pods` → `streaming-samples-vis-<jobId>`, `redis-<jobId>`, `generic-process-<jobId>`; queue `<visArtifactId>-streaming-samples-visualizations` |
+| 6 | engine (`STREAMING_SAMPLES_VIS`) | Renders the one visualizer **in memory** for the requested `sample_identities` (redis + generic-process, **no** streaming-handler — see [09](09-job-catalog.md#streaming-samples-vis-streaming_samples_vis)); pushes per-sample results back over RabbitMQ → node-server | `kubectl get pods` → `streaming-samples-vis-<jobId>`, `redis-<jobId>`, `generic-process-<jobId>`; queue `<visArtifactId>-<userId>-streaming-samples-visualizations` |
 | 7 | node-server → socket.io → web-ui | Results arrive as a **websocket push** (`source='streaming-samples'`), **not** the REST response. `handlePushMessage` filters by `visArtifactId`+`visualizationType`, `store.setMany(entries)`, flips `jobStatus→'ready'` | DevTools WS: `serverMessage` frames; subscribed cells re-render (spinner → image) with no page reload |
 | 8 | web-ui (`StreamingSamplesVisStore`) | In-memory cache, **insertion-order / FIFO — not a true LRU** (`get()` doesn't bump recency); capacity `max(pageSize*5, 50)`, `pageSize=rows*cols`. `evictIfNeeded` **never evicts keys with active subscribers** (mounted cells ⊇ visible, via overscan) | Scroll far away then back → evicted samples re-stream (`generateStreamingSamplesVis` again); on-screen cells never blank due to eviction |
 

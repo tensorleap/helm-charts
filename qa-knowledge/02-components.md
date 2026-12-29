@@ -178,7 +178,9 @@ downed dependency marks the pod unready without restart-looping it.
   progress against the previous one, also writes `note`/`fixes`/`group`, and
   for any other pair returns only a `?compare=<reference>..<candidate>` link;
   naming the previous version with nothing stored for the pair adds that link to
-  the answer)
+  the answer. "Previous" skips versions without an analysis report, and after
+  an evaluation the MCP instructions tell the assistant to write and publish the
+  report unasked)
   (`leap-cli/pkg/mcp/server.go`, `tools_export.go`, `tools_publish.go`);
   node-server itself owns the tool implementations
   (`src/mcp/tools/{annotations,code,insights,insightSettings,jobs,labeling,
@@ -466,7 +468,7 @@ from `helm-charts`. Config at `~/.config/tensorleap/config.yaml`
   `leap hub` command group — there is now no way to move a project across envs
   via the CLI.)
 - `leap run {list,logs <runId>,info <runId>,stop <runId…>}` — CLI view of engine jobs (filter by JobSubType / status); `stop` calls `terminateJob` and skips runs that already ended (`leap job stop` is an alias).
-- `leap server …` — cluster lifecycle + embedded `kubectl`/`k3d`. `leap server install` without a license flag prints a one-time hint (`leap-cli cmd/server/utils.go` `handleLicenseAfterInstall`/`noLicenseHint`) telling the user to run `leap auth license -t <token>` before registering — only on a genuinely fresh server (`GetAuthStatus` reports `NO_USERS`); installing over an existing account prints nothing. `install`/`reinstall` also save their closing lines (license hint, "Next" steps) to `<data-dir>/next-steps.txt` (`cmd/server/next_steps.go` `keepNextSteps`; file removed if a run printed none).
+- `leap server …` — cluster lifecycle + embedded `kubectl`/`k3d`. `leap server install` without a license flag prints a one-time hint (`leap-cli cmd/server/utils.go` `handleLicenseAfterInstall`/`noLicenseHint`) telling the user to run `leap auth license -t <token>` before registering — only on a genuinely fresh server (`GetAuthStatus` reports `NO_USERS`); installing over an existing account prints nothing. With no license flag, `install`/`reinstall` apply a saved license (the account's own, else one another account on the machine shared) only on a fresh server; an expired own one is skipped, with a warning on a fresh server (`pkg/auth/saved_license.go` `ResolveWithSaved`). `install`/`reinstall` also save their closing lines (license hint, "Next" steps) to `<data-dir>/next-steps.txt` (`cmd/server/next_steps.go` `keepNextSteps`; file removed if a run printed none).
 
 > There is **no** `leap dataset` command and **no** `leap_mapping.yaml`. The
 > dataset/integration is the decorator-based `leap_integration.py` binder.
