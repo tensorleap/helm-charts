@@ -14,6 +14,19 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-30 — manual refresh (h5/Keras removal, next-steps.txt replacement)
+Reviewed: helm-charts `3f426240..6831ebcf` (KB only); engine `5a197f1e..6413232f` (#2779); web-ui `970dd94e..03ae8ca0` (#3697 "Came back" colour); leap-cli `20aa543c..44dbd67c` (#342); code-loader `2eef8fe9..8574a13b` (#341); node-server unchanged.
+Changed:
+- 02-components.md — code-loader accepts only ONNX (unreleased); `next-steps.txt` replacement and warning.
+- 07-failure-modes.md — a pre-ONNX version no longer gets a user-facing reason on every path.
+- 09-job-catalog.md — errors for pre-ONNX versions after the `.h5` check was removed.
+Open gaps:
+- A pre-ONNX version's Evaluate/Analyze now raises a plain `Exception("Weights file not exist")`; what the UI shows was not checked on a running install.
+- code-loader #341 is unreleased; re-check 02 when the engine bumps its code-loader pin.
+- Carried over: MCP latent space explanations (#2008) not described; recent report, streaming-queue and compare changes, population CSV export, report banner, link origin, diversity re-pick, upgrade actions and unlabeled image total not checked live; Analysis Reports documented only in part; instance-pool depth sizing (#2754) uncovered; Redis names in 03 not re-verified against #2735.
+
+---
+
 ## 2026-12-29 — manual refresh (compare only reported versions, per-user streaming queue, report layout)
 Reviewed: helm-charts `51d1397e..3f426240` (KB, image tags, chart 1.6.133); engine `cd4c02ec..5a197f1e` (#2772); node-server `48e0f93d..0ab20a0b` (#1996, #2005, #2008, #2010); web-ui `10668df5..970dd94e` (#3689, #3690, #3693, #3695); leap-cli `a36c19be..20aa543c` (#341); code-loader unchanged.
 Changed:

@@ -468,7 +468,7 @@ from `helm-charts`. Config at `~/.config/tensorleap/config.yaml`
   `leap hub` command group — there is now no way to move a project across envs
   via the CLI.)
 - `leap run {list,logs <runId>,info <runId>,stop <runId…>}` — CLI view of engine jobs (filter by JobSubType / status); `stop` calls `terminateJob` and skips runs that already ended (`leap job stop` is an alias).
-- `leap server …` — cluster lifecycle + embedded `kubectl`/`k3d`. `leap server install` without a license flag prints a one-time hint (`leap-cli cmd/server/utils.go` `handleLicenseAfterInstall`/`noLicenseHint`) telling the user to run `leap auth license -t <token>` before registering — only on a genuinely fresh server (`GetAuthStatus` reports `NO_USERS`); installing over an existing account prints nothing. With no license flag, `install`/`reinstall` apply a saved license (the account's own, else one another account on the machine shared) only on a fresh server; an expired own one is skipped, with a warning on a fresh server (`pkg/auth/saved_license.go` `ResolveWithSaved`). `install`/`reinstall` also save their closing lines (license hint, "Next" steps) to `<data-dir>/next-steps.txt` (`cmd/server/next_steps.go` `keepNextSteps`; file removed if a run printed none).
+- `leap server …` — cluster lifecycle + embedded `kubectl`/`k3d`. `leap server install` without a license flag prints a one-time hint (`leap-cli cmd/server/utils.go` `handleLicenseAfterInstall`/`noLicenseHint`) telling the user to run `leap auth license -t <token>` before registering — only on a genuinely fresh server (`GetAuthStatus` reports `NO_USERS`); installing over an existing account prints nothing. With no license flag, `install`/`reinstall` apply a saved license (the account's own, else one another account on the machine shared) only on a fresh server; an expired own one is skipped, with a warning on a fresh server (`pkg/auth/saved_license.go` `ResolveWithSaved`). `install`/`reinstall` also save their closing lines (license hint, "Next" steps) to `<data-dir>/next-steps.txt` (`cmd/server/next_steps.go` `keepNextSteps`; file removed if a run printed none). The file is replaced atomically with mode 0664, so an upgrade by another OS user replaces it; if it can't be written or removed, a warning says it may hold an earlier run's text.
 
 > There is **no** `leap dataset` command and **no** `leap_mapping.yaml`. The
 > dataset/integration is the decorator-based `leap_integration.py` binder.
@@ -491,6 +491,10 @@ buckets; `code-loader/code_loader/contract/datasetclasses.py`), `NDArray[np.floa
 or a dict of these),
 `tensorleap_custom_visualizer(name, visualizer_type: LeapDataType)`,
 `tensorleap_custom_loss`, `tensorleap_metadata`, `tensorleap_integration_test`.
+**ONNX only, on code-loader `master` but unreleased** (#341; the engine still pins
+1.0.228): `tensorleap_load_model` must return an `onnxruntime.InferenceSession`
+(the Keras-style `model(x)` call is gone), `tensorleap_custom_layer` /
+`set_custom_layer` raise, and the experiment API uploads only `.onnx` files.
 Encoder contract: `(idx, preprocess: PreprocessResponse) -> np.ndarray` of dtype
 **float32**, except an input flagged `foundation=FoundationInput(...)` that is
 **not** also wired into the model, which may return `uint8` when
