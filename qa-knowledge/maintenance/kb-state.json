@@ -1,18 +1,18 @@
 {
   "_note": "Baselines the QA KB was last verified against. The maintenance agent diffs each repo's track_branch HEAD against built_from_sha to find changes, then bumps these values in its PR. If built_from_sha is NOT an ancestor of track_branch HEAD (e.g. a feature-branch baseline), the agent falls back to a time-window diff and treats that repo's docs as full re-verify. A null built_from_sha means the repo was just added to tracking \u2014 the first refresh full-verifies its docs, then records a real SHA.",
-  "last_verified_utc": "2026-12-29",
+  "last_verified_utc": "2026-12-30",
   "repos": {
     "helm-charts": {
       "remote": "git@github.com:tensorleap/helm-charts.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "3f4262401538cae1eb3f29e468e09b947846f8e8"
+      "built_from_sha": "6831ebcf9af1b75f6b570d52feb80652def71e1b"
     },
     "engine": {
       "remote": "git@github.com:tensorleap/engine.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "5a197f1ee9b32d734456c6037cc20908dd834d14"
+      "built_from_sha": "6413232f42051d31629b794c75c9dfdc6787c08a"
     },
     "node-server": {
       "remote": "git@github.com:tensorleap/node-server.git",
@@ -24,19 +24,19 @@
       "remote": "git@github.com:tensorleap/web-ui.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "970dd94e7f3f3798ce34088458b4824d144f4e9e"
+      "built_from_sha": "03ae8ca0bb4eacdd886d28d151cd28df273e1969"
     },
     "leap-cli": {
       "remote": "git@github.com:tensorleap/leap-cli.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "20aa543c829168d521b58852cdcdf2d1476ad590"
+      "built_from_sha": "44dbd67ca96546f767ccba0141047b4cdc0d8cec"
     },
     "code-loader": {
       "remote": "git@github.com:tensorleap/code-loader.git",
       "track_branch": "master",
       "built_from_branch": "master",
-      "built_from_sha": "2eef8fe97d01d6c1601ebabece462b295ade8094"
+      "built_from_sha": "8574a13bd66ff3fa628704ece30fd40eb1f9b008"
     }
   }
 }
