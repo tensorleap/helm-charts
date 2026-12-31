@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 
 	"github.com/AlecAivazis/survey/v2"
@@ -32,6 +34,10 @@ func TransferData(ctx context.Context) (isTransfer bool, err error) {
 		if !isContinue {
 			return false, fmt.Errorf("failed accessing previous storage: %v", err)
 		}
+		return false, nil
+	}
+
+	if !holdsData(previousDataPath) {
 		return false, nil
 	}
 
@@ -86,6 +92,31 @@ func TransferData(ctx context.Context) (isTransfer bool, err error) {
 	}
 
 	return true, nil
+}
+
+var errFileFound = errors.New("file found")
+
+// `leap server prepare` creates the whole tree empty, so an existing dir may hold
+// nothing to move. Anything unreadable counts as data.
+func holdsData(dataDir string) bool {
+	for _, dir := range []string{local.STORAGE_DIR_NAME, local.MANIFEST_DIR_NAME, local.REGISTRY_DIR_NAME} {
+		err := filepath.WalkDir(filepath.Join(dataDir, dir), func(_ string, entry fs.DirEntry, err error) error {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if !entry.IsDir() {
+				return errFileFound
+			}
+			return nil
+		})
+		if err != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // confirm asks before moving data between storage directories. --yes does not
