@@ -14,6 +14,19 @@ Open gaps: <doc/topic — what's uncertain and why> ("none" if clean)
 
 ---
 
+## 2026-12-31 — manual refresh (Sample Analysis removed from the UI)
+Reviewed: helm-charts `6831ebcf..9467d2e4` (KB, #596 data-move prompt); engine, code-loader unchanged; node-server `0ab20a0b..020cbab4` (#2013-#2016); web-ui `03ae8ca0..1e10f15b` (#3699-#3704); leap-cli `44dbd67c..d828a21` (#344).
+Changed:
+- 02-components.md — Sample Analysis gone from dashlets; CLI shows server error messages; lookup of versions sharing an inference artifact.
+- 03-data-flows.md — collection indexing tags the metric index (no separate index); report links to earlier descriptions, "More failure modes".
+- 04-job-types-and-lifecycle.md, 06-ui-inspection.md, 08-test-playbooks.md, 09-job-catalog.md — Sample Analysis has no UI; 09 also Fetch Similar requested/fetched counts.
+Open gaps:
+- node-server still serves `POST /visualizations/sampleAnalysis` and the engine still runs the job; leap-cli's Free Tier line still names "sample analysis". Whether these are to be removed is for the product owners.
+- All of the above read from source only, not checked on a running install.
+- Carried over: what the UI shows for a pre-ONNX version's Evaluate; code-loader #341 unreleased; MCP latent space explanations (#2008) not described; Analysis Reports documented only in part; instance-pool depth sizing (#2754) uncovered; Redis names in 03 not re-verified against #2735.
+
+---
+
 ## 2026-12-30 — manual refresh (h5/Keras removal, next-steps.txt replacement)
 Reviewed: helm-charts `3f426240..6831ebcf` (KB only); engine `5a197f1e..6413232f` (#2779); web-ui `970dd94e..03ae8ca0` (#3697 "Came back" colour); leap-cli `20aa543c..44dbd67c` (#342); code-loader `2eef8fe9..8574a13b` (#341); node-server unchanged.
 Changed:

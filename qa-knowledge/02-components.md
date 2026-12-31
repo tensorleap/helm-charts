@@ -10,7 +10,7 @@ interact during a run.
 
 **What it is.** A Vite/TypeScript single-page app (MUI + Tailwind + Emotion). Users
 explore evaluated models: dashboards composed of **dashlets** (Population
-Exploration scatter, Sample Analysis, Analytics charts), version control with
+Exploration scatter, Analytics charts), version control with
 experiment history, model-population insights/issues, a network/architecture
 editor, model tests, sample collections, and code-integration assets.
 
@@ -127,6 +127,7 @@ downed dependency marks the pod unready without restart-looping it.
   deleteDashboard, getDashletFields, calcPopulationExplorationDigest
 - `/visualizations` — populationExploration, sampleAnalysis, fetchSimilar,
   createSamplesVisualizations, getScatterSampleVisualizations, getVisualization
+  (web-ui no longer calls `sampleAnalysis`; the route is still served)
 - `/comparisons` — getVersionComparison (a version's stored progress against the
   previous one; see [03-data-flows.md](03-data-flows.md))
 - `/insights`, `/insightsSettings`, `/datasetcuration`, `/sample-collection`,
@@ -234,6 +235,11 @@ storage at `organizations/<team>/projects/<proj>/versions/<versionId>/model_grap
 (written by the engine's import-model worker, read via node-server's
 `getVersionModelGraph`); `undefined`/no blob means the version's model import
 hasn't completed. (Migrated from an inline `versions.data` field.)
+
+Versions can share an `inference_artifact_id`. A lookup by artifact id alone
+takes the active one, else the newest (`findByInferenceArtifactIds`,
+`node-server/src/versions/db.ts`); `getQueryScope` uses the requested
+`versionIds` first, so an Updated version reads its own metric index.
 
 **Elasticsearch index resolution (critical for "empty dashlet" debugging).**
 Indices are **not** named by node-server — they come from the version doc's
@@ -442,6 +448,10 @@ Base dir overridable with `leap server install --data-dir`.
 from `helm-charts`. Config at `~/.config/tensorleap/config.yaml`
 (`current_env`, `envs.<name>.api_url`, `envs.<name>.api_key`; override with
 `--config` or `TL_CLI_CONFIG_FILE`).
+
+**Failed API calls** (status 400 and up, leap-cli #344): the error carries the
+server's message — a 403 shows the message alone, others `<status>: <message>`
+(`pkg/api/utils.go`).
 
 **Commands relevant to QA:**
 - `leap auth login [url] -k <apiKey>` (or `-u/-p`), `auth logout/select/whoami/license`.

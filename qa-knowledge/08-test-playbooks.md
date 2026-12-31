@@ -126,8 +126,8 @@ Watch live: `kubectl -n tensorleap get pods,deploy,svc -w -l jobId=<jobId>`.
 
 ## Playbook 4 — Dashboard / dashlet render
 
-**Action:** open a project → a dashboard with Analytics / Population Exploration /
-Sample Analysis dashlets; apply a global filter; select a version.
+**Action:** open a project → a dashboard with Analytics / Population Exploration
+dashlets; apply a global filter; select a version.
 
 | Step | Back-end | Front-end |
 |---|---|---|

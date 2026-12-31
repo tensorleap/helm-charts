@@ -43,6 +43,9 @@ node-job-backed `JobType` outside the engine's own enum plus `PUSH`.
 | Graph Validate | `DRY_RUN_GRAPH` | `WorkerGraphValidator` | `graph-validate-<jobId>` |
 | Streaming Samples Vis | `STREAMING_SAMPLES_VIS` | `WorkerStreamingSamplesVis` | `streaming-samples-vis-<jobId>` |
 
+> `Sample Analysis` can no longer be started from web-ui (#3702); only the
+> node-server API route remains.
+>
 > Full per-subType detail (triggers, data destinations, UI render, failure modes)
 > is in [09-job-catalog.md](09-job-catalog.md). `Code Parse` / `Import Model` /
 > `Graph Validate` run as **phases inside the PUSH job**, not standalone jobs.

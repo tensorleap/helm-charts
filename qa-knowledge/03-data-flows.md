@@ -291,7 +291,9 @@ engine job or pod) and stores one record per model in Mongo `versioncomparisons`
   state tiles (click filters the list) and **Version history** (a graph per
   overall metric, a version table and one block per failure mode). The
   **Failure modes** list follows, with filter tabs (All and one per state),
-  search and sort: Open, then Fixed, which includes earlier fixes (folded),
+  search and sort (an entry with no description of its own links to the
+  earlier report that has one; extra findings sit under **More failure
+  modes**): Open, then Fixed, which includes earlier fixes (folded),
   and Set aside. Rows open in place. The state key `unchanged` reads **Held**
   (also in `tl_compare_versions`).
 - **Fields from api-client 11.0.207** (web-ui pins it since #3693): the
@@ -347,7 +349,7 @@ in-memory client-side cache.
 | # | Actor | Action | Observable (how QA verifies) |
 |---|---|---|---|
 | 1 | web-ui | Open the collection view (grid icon); pick a **model** (version) + a **visualizer** (e.g. `default_image_visualizer`) | URL has `panel=collections`; header `COLLECTION: <name> (<N> samples)` |
-| 2 | web-ui → node-server | `ensureCollectionIndex({projectId, collectionId, inferenceArtifactId})` builds/refreshes the per-(collection, model) ES index; while `status:'building'` it **polls every ~2s**, reporting `esIndexedCount/samplesCount` | POST `…/sample-collection/ensureCollectionIndex` 200; header badge **`Indexing… X / Y`** while building; the collection index appears in `GET <ES>/_cat/indices` |
+| 2 | web-ui → node-server | `ensureCollectionIndex({projectId, collectionId, inferenceArtifactId})` tags the samples' docs in the version's metric index with `collectionId` (lock and result kept per metric index in `reindexStates`); while `status:'building'` it **polls every ~2s**, reporting `esIndexedCount/samplesCount` | POST `…/sample-collection/ensureCollectionIndex` 200; header badge **`Indexing… X / Y`** while building; `GET <es_metrics_index>/_count` with a `term` on `collectionId` matches the collection; an edit that keeps the size is re-indexed too (node-server #2014) |
 | 3 | web-ui → node-server | `getCollectionSampleOrder` returns **cursor-paginated** sample identities (client fetches `TABLE_PAGE_SIZE=500` rows per page, capped server-side by `MAX_PAGE_SIZE=10_000`) with server-side **sort/filter**; `loadMore` rides `search_after` cursors | POST `…/sample-collection/getCollectionSampleOrder` 200 `{rows/samples, total, cursor}`; `total` drives the scrollbar |
 | 4 | web-ui (`VirtualizationGrid`) | Renders only the visible window **+ overscan**, re-rendering on **every scroll tick** (no debounce). Each `SampleCell` reads the vis cache reactively (`useVisStoreEntry` → `useSyncExternalStore`); a miss shows `CellLoader` | DOM: cells mount/unmount live while scrolling; uncached cells show a spinner, not a blank |
 | 5 | web-ui (debounced request) | ~300 ms **after scrolling stops**, two stacked trailing-only debounces (`VIEWPORT_DEBOUNCE_MS`→`VIS_REQUEST_DEBOUNCE_MS`, both 300) fire `requestVisualizations`. `sendVisRequest` **drops samples already cached** (`store.has`), **aborts the prior in-flight request**, re-ensures the job at most every **2 min** (`createStreamingSamplesVisJob`), then calls `generateStreamingSamplesVis(needed)` | POST `…/createStreamingSamplesVisJob` then `…/generateStreamingSamplesVis` fire **only after the scroll settles**; revisiting an already-loaded viewport issues **zero** `generateStreamingSamplesVis` calls (cache hit) |
