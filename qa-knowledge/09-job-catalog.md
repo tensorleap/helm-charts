@@ -50,7 +50,7 @@ labeled `jobType=SLIM_LS`, no companions" (and `hasWorker=false`).
 
 | UI subType | Engine type | Worker | k8s Job name | Data destinations | UI render (success selector) |
 |---|---|---|---|---|---|
-| Sample Analysis | `ANALYZE` | `WorkerAnalyzer._sample_analysis` | `sample-analysis-<jobId>` | mongo `visualizations`; bucket `vis/<vis_artifact_id>/sample_analysis/payloads/<guid>` | no stable id — Sample Analysis dashlet content, locate by label |
+| Sample Analysis | `ANALYZE` | `WorkerAnalyzer._sample_analysis` | `sample-analysis-<jobId>` | mongo `visualizations`; bucket `vis/<vis_artifact_id>/sample_analysis/payloads/<guid>` | no UI surface (removed, web-ui #3702) |
 | Visualizers Calculation | `ANALYZE` | `WorkerAnalyzer._visualizers_calculation` | `visualizers-calculation-<jobId>` | bucket `vis/<vis_artifact_id>/sample_visualizers/*` + `visualizer_names.json` | no stable id — tiles in the Population Exploration right panel |
 | Domain Gap | `ANALYZE` | `WorkerAnalyzer._domain_gap` → `DomainGapJobRunner` | `domain-gap-<jobId>` | mongo `domaingap`; bucket `vis/<vis_artifact_id>/domain_gap/<digest>/{stats.json, cluster.json, heatmaps.json + heatmaps}` | row in DS Curation → DOMAIN GAP tab grid |
 | Population Exploration | `SLIM_LS` | `WorkerSlimLSOps.population_exploration` | `population-exploration-<jobId>` | bucket `vis/<vis_artifact_id>/population_exploration/digest/<digest>/scatter.json` | no stable id — scatter dots in the PE dashlet |
@@ -76,12 +76,12 @@ labeled `jobType=SLIM_LS`, no companions" (and `hasWorker=false`).
 ## ANALYZE family
 
 ### Sample Analysis
-- **Trigger:** add a Sample Analysis dashlet + select a sample → `POST /visualizations/sampleAnalysis` `{versionId, projectId, sampleIdentity, algo}`.
+- **No UI (web-ui #3702):** the dashlet can't be added and the Analyze sample buttons are gone; don't test it through the UI.
+- **Trigger (API only):** `POST /visualizations/sampleAnalysis` `{versionId, projectId, sampleIdentity, algo}`.
 - **Spawns:** redis + generic-process(1) + streaming-handler + scaler thread.
 - **Observables:** `kubectl get pods -l jobId=<jobId>` → MAIN + redis + 1 generic-process + streaming-handler; new mongo `visualizations` doc `type='sample_analysis'`; bucket payload under `vis/<vis_artifact_id>/sample_analysis/payloads/<guid>`; job FINISHED.
-- **Success:** job FINISHED + `visualizations` doc + viz blob; UI Sample Analysis dashlet shows heatmaps (no stable `id` any more — Guiding Tour ids removed).
+- **Success:** job FINISHED + `visualizations` doc + viz blob; nothing renders in web-ui.
 - **Failure:** visualizer crash → a `TextData "Visualizer has crashed"` item but **job still FINISHED**; missing weights → degraded activation maps; pod scheduling failure → FAILED.
-- **UI empty:** no sample selected → `Select a sample to view its assets` text (no stable `id` any more).
 
 ### Visualizers Calculation
 - **Trigger:** Population Exploration dashlet → **Visualize** button (no stable `id` any more — the Guiding Tour feature and its `TOUR_SELECTORS_ENUM` ids were removed; locate by visible label, see 06-ui-inspection.md) after selecting samples → `POST /visualizations/createSamplesVisualizations`; refresh bumps `sample_visualizers_revision`.
@@ -128,7 +128,7 @@ labeled `jobType=SLIM_LS`, no companions" (and `hasWorker=false`).
 
 ### Fetch Similar
 - **Trigger:** multi-select samples → **Fetch Similar** action (MUI button `label="Fetch Similar"`) → `POST /visualizations/fetchSimilar` then `getFetchSimilarStatus`. **Re-runs only if the prior status is FAILED.** Scheduled CPU (`preferCpu=true`).
-- **Result is a cluster FILTER**, not a dashlet: `cluster.json` at `vis/<vis_artifact_id>/fetch_similar/<digest>/cluster.json`; the UI applies it as a fetch-similar filter and highlights matching samples in the scatter.
+- **Result is a cluster FILTER**, not a dashlet: `cluster.json` at `vis/<vis_artifact_id>/fetch_similar/<digest>/cluster.json`; the UI applies it as a fetch-similar filter and highlights matching samples in the scatter. The filter's popup shows **Samples Requested** and **Samples Fetched**, with a warning when fewer were found (web-ui #3704).
 - **Failure:** `FetchSimilarNoCandidatesError` ("Fetch similar isn't possible on the entire filtered population") → FAILED. `getFetchSimilarStatus` (`node-server/src/visualizations/logic.ts`) resolves status in order: an existing `cluster.json` → FINISHED regardless of any job's recorded status; else the live `jobsDb` record for the digest (`ACTIVE_JOB_STATUSES`) wins over the k8s Job object; only then falls back to the k8s Job's mapped status (FAILED if neither exists). This replaced a k8s-Job-only lookup that could misreport while a retry was genuinely in flight — the orchestrator defers creating the k8s Job under memory pressure, and a failed k8s Job from an earlier attempt lingers for hours next to the retry. Re-runs are still gated on the prior status being FAILED (`fetchSimilar`).
 
 ### Generate Insights

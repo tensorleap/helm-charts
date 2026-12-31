@@ -44,7 +44,7 @@ the rules here matter.
 | Version control | **None.** Fallback: `Tooltip title="Open Version Control"`. |
 | Dashboards — add dashboard/dashlet | **None.** Fallback: visible uppercase text "CREATE NEW DASHBOARD" (behind a kebab menu) / "NEW DASHLET". |
 | Population Exploration dashlet | **None.** Fallback: dashlet topbar label text / grid position. |
-| Sample Analysis dashlet | **None.** No "loaded" state marker exists to wait on; use chart-geometry presence instead. |
+| Sample Analysis dashlet | Removed (web-ui #3702). A saved dashboard that still holds one shows the text "Sample Analysis is no longer supported." and a **Remove dashlet** button. |
 | Analytics dashlet | **None.** |
 | Insights panel | **None** (plain-text `DrawerSideTab`, `src/dashboard/DashboardDrawer/DashboardDrawer.tsx`). |
 | Tests panel | **None** (plain-text tab "tests"). |
