@@ -112,7 +112,7 @@ func RunInstallCmd(cmd *cobra.Command, flags *InstallFlags) (*server.Installatio
 
 	log.SendCloudReport("info", "Starting install", "Starting", &map[string]interface{}{"manifest": mnf})
 
-	err = k3d.CheckEngineRequirements(ctx, mnf.Images.CheckDockerRequirement, isAirgap)
+	err = k3d.CheckEngineRequirements(ctx, mnf.Images.CheckDockerRequirement, isAirgap, installationParams.ImageCachingMethod)
 	if err != nil {
 		log.SendCloudReport("error", "Container engine requirements not met", "Failed",
 			&map[string]interface{}{"error": err.Error()})

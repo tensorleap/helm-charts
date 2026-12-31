@@ -208,21 +208,26 @@ func podmanAPIBase(daemonHost string) string {
 	return "http://podman"
 }
 
-// RunContainerOutput runs cmd in a new container from imageName, waits for it,
-// removes it, and returns its combined output. The image must already be there.
-func RunContainerOutput(ctx context.Context, imageName string, cmd []string) (string, error) {
+// RunContainerOutput runs cmd in a new container from imageName, with a new
+// volume at each of volumePaths, waits for it, removes both, and returns its
+// combined output. The image must already be there.
+func RunContainerOutput(ctx context.Context, imageName string, cmd []string, volumePaths ...string) (string, error) {
 	cli, err := NewClient(ctx)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = cli.Close() }()
 
-	created, err := cli.ContainerCreate(ctx, &container.Config{Image: imageName, Cmd: cmd}, nil, nil, nil, "")
+	volumes := map[string]struct{}{}
+	for _, path := range volumePaths {
+		volumes[path] = struct{}{}
+	}
+	created, err := cli.ContainerCreate(ctx, &container.Config{Image: imageName, Cmd: cmd, Volumes: volumes}, nil, nil, nil, "")
 	if err != nil {
 		return "", fmt.Errorf("creating a container from %s: %w", imageName, err)
 	}
 	defer func() {
-		_ = cli.ContainerRemove(context.WithoutCancel(ctx), created.ID, container.RemoveOptions{Force: true})
+		_ = cli.ContainerRemove(context.WithoutCancel(ctx), created.ID, container.RemoveOptions{Force: true, RemoveVolumes: true})
 	}()
 	if err := cli.ContainerStart(ctx, created.ID, container.StartOptions{}); err != nil {
 		return "", fmt.Errorf("starting a container from %s: %w", imageName, err)
