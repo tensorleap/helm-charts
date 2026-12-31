@@ -251,7 +251,7 @@ func CacheImagesInParallel(ctx context.Context, images []string, regPort string,
 // CheckEngineRequirements checks the container engine (Docker or Podman) has
 // the memory and free storage an install needs, and asks whether to go on when
 // it doesn't. It talks to the engine's API only: no docker command is needed.
-func CheckEngineRequirements(ctx context.Context, checkRequirementImage string, isAirgap bool) error {
+func CheckEngineRequirements(ctx context.Context, checkRequirementImage string, isAirgap bool, imageCaching ImageCachingMethod) error {
 	if os.Getenv("DISABLE_DOCKER_CHECKS") == "true" {
 		return nil
 	}
@@ -278,34 +278,47 @@ func CheckEngineRequirements(ctx context.Context, checkRequirementImage string, 
 		}
 	}
 
-	dfOutput, err := docker.RunContainerOutput(ctx, checkRequirementImage, []string{"df", "-P", "/"})
+	volumesDisk, err := measureVolumesDisk(ctx, checkRequirementImage)
 	if err != nil {
 		log.Warnf("Failed checking %s storage: %s", engine, err)
 		return askToContinueWithStorageIssue(fmt.Sprintf("Unable to check %s storage. Do you want to continue anyway?", engine))
 	}
-	totalKB, freeKB, err := parseDfOutput(dfOutput)
-	if err != nil {
-		log.Warnf("Failed checking %s storage: %s", engine, err)
-		return askToContinueWithStorageIssue(fmt.Sprintf("Unable to check %s storage. Do you want to continue anyway?", engine))
+	dataDir := local.GetServerDataDir()
+	var dataDisk *disk
+	if imageCaching == ImageCachingLocalVolume {
+		if dataDisk, err = measureDataDirDisk(ctx, dataDir); err != nil {
+			log.Warnf("Could not check the free storage of the Tensorleap data dir: %s", err)
+		}
 	}
-	log.Printf("%s has %dGb free storage available (%dGb total).\n", engine, freeKB/(1024*1024), totalKB/(1024*1024))
+	checkDataDisk := dataDisk != nil && !dataDisk.sameAs(volumesDisk)
 
-	var noResources bool
+	var engineLow, dataDirLow bool
+	log.Printf("%s has %dGb free storage available (%dGb total).\n", engine, volumesDisk.freeKB/kbPerGB, volumesDisk.totalKB/kbPerGB)
+	if checkDataDisk {
+		log.Printf("Tensorleap data dir %s has %dGb free storage available (%dGb total).\n", dataDir, dataDisk.freeKB/kbPerGB, dataDisk.totalKB/kbPerGB)
+	}
 	if engineInfo.MemTotal < REQUIRED_MEMORY {
 		log.Printf("Please increase %s memory limit to at least %s\n", engine, REQUIRED_MEMORY_PRETTY)
-		noResources = true
+		engineLow = true
 	}
-	if freeKB < REQUIRED_STORAGE_KB {
+	if volumesDisk.freeKB < REQUIRED_STORAGE_KB {
 		log.Printf("Please increase %s storage limit, tensorleap requires at least %s free storage\n", engine, REQUIRED_STORAGE_PRETTY)
-		noResources = true
+		engineLow = true
 	}
-	if noResources {
+	if checkDataDisk && dataDisk.freeKB < REQUIRED_STORAGE_KB {
+		log.Printf("Please free up storage in %s, or choose another disk with --data-dir, tensorleap requires at least %s free storage there\n", dataDir, REQUIRED_STORAGE_PRETTY)
+		dataDirLow = true
+	}
+	if engineLow {
 		return askToContinueWithStorageIssue(fmt.Sprintf("%s resources are below recommended levels. Do you want to continue anyway?", engine))
+	}
+	if dataDirLow {
+		return askToContinueWithStorageIssue("Free storage in the Tensorleap data dir is below the recommended level. Do you want to continue anyway?")
 	}
 	return nil
 }
 
-// parseDfOutput reads `df -P /`, which looks like:
+// parseDfOutput reads `df -P`, which looks like:
 //
 //	Filesystem           1024-blocks    Used Available Capacity Mounted on
 //	overlay              345672852  98074428 229966016  30% /
@@ -334,8 +347,8 @@ func askToContinueWithStorageIssue(message string) error {
 		log.Warnf("%s (auto-continuing in non-interactive mode)", message)
 		return nil
 	}
-	if err := local.RequireTerminal("whether to continue with low "+docker.EngineName()+" resources",
-		"increase "+docker.EngineName()+"'s resources, or pass --yes to continue anyway"); err != nil {
+	if err := local.RequireTerminal("whether to continue with low resources",
+		"increase them, or pass --yes to continue anyway"); err != nil {
 		return err
 	}
 	prompt := survey.Confirm{
